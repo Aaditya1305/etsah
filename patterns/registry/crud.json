@@ -23,7 +23,7 @@
   "data_policy": {
     "labels": ["pii", "internal"],
     "sources": {"entity": ["pii", "internal"]},
-    "sinks": {},
+    "sinks": {"write(entity)": {"accepts": ["pii", "internal"]}},
     "rejects": {}
   },
   "examples": ["examples/shop.etsah"],

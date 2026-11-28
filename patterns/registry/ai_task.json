@@ -183,6 +183,7 @@
     "labels": ["pii", "internal", "secret"],
     "sources": {"entity": ["pii", "internal"]},
     "sinks": {
+      "write(entity)": {"accepts": ["pii", "internal"]},
       "emit(audit)": {"accepts": ["internal"]}
     },
     "rejects": {
