@@ -858,6 +858,7 @@ op save_customer(customer: Customer) -> Id
   "slots": {
     "email": {"type": "String", "labels": ["pii"]}
   },
+  "effects": ["read(customers)", "net(email)", "net(analytics)", "emit(audit)"],
   "data_policy": {
     "labels": ["pii", "secret", "internal"],
     "sources": {"customers": ["pii"]},
@@ -881,6 +882,16 @@ op save_customer(customer: Customer) -> Id
 - `declassify` — パターンが要求する declassify とロール。
 - `data_policy` がないパターンは public のみ。ラベル付きデータに適用すると失敗する（fail closed）。
 
+`data_policy` は `labels`、`sources`、`sinks`、`rejects`、`declassify` 以外のトップレベルキーを受け付けない。`sinks` の各ルールも `accepts` 以外のキーを受け付けない。未知のキーは綴り間違いを黙って無視せず、マニフェスト検証エラーにする。
+
+`read(...)` はデータの入口であり sink ではない。`sinks` と `rejects` に `read(...)` を書くとマニフェスト検証エラーになり、アプリの `policy` に `sink read(...)` を書くとパースエラーになる。読み込み元は `sources` で宣言する。
+
+`data_policy` を持つパターンは、`effects` に列挙した非 read の effect（`write`、`net`、`spend`、`emit`、`notify`）を、具体的な target を持つ `sinks` ルールで必ず覆わなければならない。`rejects` だけでは coverage にならず、`net(*)` のようなワイルドカード sink も coverage には使えない（ワイルドカードは `rejects` にだけ書ける）。覆っていない effect があれば `E-POLICY` に相当するマニフェスト検証エラーにし、空の `data_policy` が「検査済み」に見える fail-open を防ぐ。`read` だけのパターンは追加の sink ルールを要求されない。
+
+`sinks` の各ルールは `accepts` を必須にし、空リスト（public のみ）を許可する。`accepts` を省略したルールや、未知のキーを含むルールはマニフェスト検証エラーにする。`rejects` は非空のラベルリストを必須にする。
+
+`automation.effects_slot` を持つパターン（`ai_task`）では、アプリが `effects` スロットで宣言した動的 effect も検査する。`write` は `write(<entity>)`、`emit` は解決後の `emit(...)` に対応する `sinks` ルールを必要とする。`net` と `spend` は具体 target を持たないため、現状のパターン層では `sinks` で coverage できず、ラベル付きアプリでは `E-POLICY` になる（fail closed）。`security.json` の flow には、実際に使う動的 effect だけを含める。
+
 アプリ側では、エンティティのフィールドに `@label` を付け、`policy` ブロックで sink と declassify を宣言する。
 
 ```text
@@ -892,6 +903,8 @@ app expense_flow
     note: String @pii
   policy
     labels pii, internal, secret
+    sink write(Expense) accepts pii, internal
+    sink write(approvals) accepts pii, internal
     sink notify(manager) accepts pii, internal
     sink emit(audit) accepts internal
     sink net(*) rejects secret
@@ -901,7 +914,7 @@ app expense_flow
     approver: manager
 ```
 
-`sink` は `accepts` と `rejects` を同じ行に書ける。`net(*)` は同じ種類の sink すべてに適用される。アプリ側にルールがない sink は「public のみ」として扱う。エンティティ型のフィールド（`applicant: Employee`）は参照先のラベルも辿るため、リンク先の `pii` が報告から抜け落ちない。ラベルが1つも宣言されていないアプリでは、パターンの `data_policy` は能力宣言として扱い、検査をスキップする（既存アプリの互換性のため）。
+`sink` は `accepts` と `rejects` を同じ行に書ける。`accepts` を空にすると、その sink は public のみを受け付ける。`net(*)` は同じ種類の sink すべてに適用される。アプリ側にルールがない sink は「public のみ」として扱う。エンティティ型のフィールド（`applicant: Employee`）は参照先のラベルも辿るため、リンク先の `pii` が報告から抜け落ちない。ラベルが1つも宣言されていないアプリでは、パターンの `data_policy` は能力宣言として扱い、検査をスキップする（既存アプリの互換性のため）。
 
 ### 10.2 マージ規則
 
@@ -923,6 +936,10 @@ app expense_flow
 
 アプリ側にワイルドカード `net(*) accepts pii` があり、パターンが `net(email) accepts pii` を要求する場合、まずアプリ側の `resolve(net(email))` を計算してから交差する。解決後の許可集合が `{pii}` なら交差は `{pii}`、空なら `E-POLICY`。
 
+アプリ側の解決では、具体的な sink の `accepts` がワイルドカードの `accepts` を置き換える。たとえば `net(*) accepts pii, internal` と `net(email) accepts internal` がある場合、`net(email)` の許可集合は `{internal}` であり、`{pii, internal}` ではない。`rejects` は具体的な sink とワイルドカードの和集合にする。この規則は契約層の `Checker.resolve_sink` と同じで、パターン層の検査と `security.json` の両方に適用する。
+
+`security.json` の `sinks` は、アプリの `policy` をそのまま写したものではない。アプリ側の `accepts`/`rejects` を解決したうえで、パターンが実際に使う sink については「パターンが必要とするラベル」と「アプリが許可するラベル」の交差を記録する。パターンが使わない sink は、アプリの宣言を解決した内容を表示する。ワイルドカードの `accepts` は具体的な sink に伝播させず、`rejects` だけを伝播させる。これにより、アプリが広く許可していても、パターンが実際に流さないラベルを「保証済み」と誤って表示しない。
+
 ### 10.3 `security.json`
 
 `build` は次の形の `security.json` を出力する。
@@ -936,19 +953,30 @@ app expense_flow
     {
       "name": "receipt",
       "sources": ["read(customers)"],
-      "sinks": ["net(email)"],
-      "declassify": []
+      "sinks": ["write(customers)", "net(email)"],
+      "declassify": [],
+      "labels": ["pii"]
+    },
+    {
+      "name": "audit",
+      "sources": ["read(customers)"],
+      "sinks": ["emit(audit)"],
+      "declassify": [],
+      "labels": ["pii"]
     }
   ],
   "sinks": {
+    "write(customers)": {"accepts": ["pii"], "rejects": []},
     "net(email)": {"accepts": ["pii"], "rejects": ["secret"]},
-    "emit(audit)": {"accepts": ["internal"], "rejects": []}
+    "net(analytics)": {"accepts": [], "rejects": ["secret"]},
+    "emit(audit)": {"accepts": ["internal"], "rejects": []},
+    "net(*)": {"accepts": [], "rejects": ["secret"]}
   },
   "declassify": [
     {"label": "pii", "in": "masked_email", "roles": ["support"]}
   ],
   "guarantees": [
-    "no pii to net(analytics)",
+    "no pii to emit(audit)",
     "no secret to net(*)"
   ],
   "unresolved": [
@@ -958,9 +986,13 @@ app expense_flow
 }
 ```
 
-`ast_hash` はパターン層のアプリ仕様（エンティティ、ラベル、パターン、policy）を正規化した SHA-256 の先頭12桁で、契約層の AST ハッシュとは別物である。`sinks` と `declassify` は設計時の schema への追加で、マージ後の許可・拒否をそのまま読めるようにした。`verified` は `E-POLICY` を含むエラーがないことを示す。警告（custom の未検査など）は `verified: true` のまま `unresolved` に残る。
+`ast_hash` はパターン層のアプリ仕様（エンティティ、ラベル、パターン、policy）を正規化した SHA-256 の先頭12桁で、契約層の AST ハッシュとは別物である。`flows[].labels` はそのフローが運ぶラベルの集合で、`guarantees` はこのフロー単位のラベルと sink の組だけを対象にする。`sinks` と `declassify` は設計時の schema への追加で、マージ後の実効的な許可・拒否をそのまま読めるようにした。`verified` は `E-POLICY` を含むエラーがないことを示す。警告（custom の未検査など）は `verified: true` のまま `unresolved` に残る。
 
 `guarantees` は検査に成功した主張、`unresolved` は検査できず宣言を信頼している箇所。人間とAIの両方が、何が保証され、何が保証されていないかを読めるようにする。エラーがあるビルドでは `guarantees` は空になり、`verified` は `false` になる。
+
+`guarantees` は「アプリが宣言した全ラベル × 全 sink」の直積ではない。各フローが実際に運ぶラベルと、そのフローが使う sink の組だけを検査し、`accepts` に含まれない、または `rejects` に含まれる場合に「no <label> to <sink>」を出す。アプリの `policy` が明示した `rejects` は、その sink を使うフローがまだなくても保証として残す。これにより、使っていない sink や流していないラベルについて、検査していない保証を表示しない。
+
+保証できる組が1つもない場合、`guarantees` は空になる。「ラベル付きデータは宣言された sink から出ない」といった包括的な主張は、フローが運ぶラベルを特定できない場合に偽になり得るため、出さない。`verified: true` はポリシー違反がないことを示すが、すべての情報の流れを保証したという意味ではない。
 
 ### 10.4 レポート表示
 
@@ -977,7 +1009,7 @@ app expense_flow
 
 ### 11.0 実装状況（2026年11月）
 
-v0.1 の静的検査は `etsah.py` に実装済みで、`tests/test_information_flow.py` の43件が通る。v0.2 の分岐と PC ラベルは `tests/test_flow_branches.py` の29件で確認する。パターン層の `data_policy`、`security.json`、ロール整合は `tests/test_data_policy.py` の33件で確認する。スイート全体は481件。`examples/information_flow_safe.etsah` はエラー0・警告1（`W-DECLASS`）、`examples/information_flow_leak.etsah` は `E-IFLOW-ARG` で失敗し、どちらも CI で確認している。`examples/refund_fixed.etsah` のハッシュは `bae8501e8b3f` のまま変わらない。
+v0.1 の静的検査は `etsah.py` に実装済みで、`tests/test_information_flow.py` の43件が通る。v0.2 の分岐と PC ラベルは `tests/test_flow_branches.py` の29件で確認する。パターン層の `data_policy`、`security.json`、ロール整合は `tests/test_data_policy.py` の47件で確認する。スイート全体は495件。`examples/information_flow_safe.etsah` はエラー0・警告1（`W-DECLASS`）、`examples/information_flow_leak.etsah` は `E-IFLOW-ARG` で失敗し、どちらも CI で確認している。`examples/refund_fixed.etsah` のハッシュは `bae8501e8b3f` のまま変わらない。
 
 | 項目 | 状態 |
 |---|---|
@@ -1012,6 +1044,7 @@ v0.1 の静的検査は `etsah.py` に実装済みで、`tests/test_information_
 - パターン manifest の `data_policy`、マージ、`security.json`、レポートバッジを実装する。**実装済み**（2026年11月）。
 - `patterns/etsahc.py` の `build` に `security.json` を追加する。**実装済み**。
 - パターンの `auth.roles` と `declassify.require role` を照合する。**実装済み**（2026年11月）。`auth.roles` が宣言されているとき、アプリ `policy` とパターン `data_policy` の両方の `declassify` ロールを検査する。
+- `data_policy` の fail-open を塞ぐ。非 read effect のカバレッジ必須、`read(...)` の sink 禁止、未知キーの拒否、exact/wildcard の解決、実効 sink とフロー単位の `guarantees` を実装する。**実装済み**（2026年11月）。
 
 ### 11.3 v0.3（実行時強制）
 

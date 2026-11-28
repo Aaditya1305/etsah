@@ -166,7 +166,8 @@
           "secret"
         ],
         "sinks": [
-          "emit(audit)"
+          "emit(audit)",
+          "write(entity)"
         ]
       }
     },
@@ -226,7 +227,8 @@
         "sinks": [
           "emit(audit)",
           "notify(applicant)",
-          "notify(approver)"
+          "notify(approver)",
+          "write(approvals)"
         ]
       }
     },
@@ -293,7 +295,8 @@
         ],
         "sinks": [
           "emit(audit)",
-          "notify(applicant)"
+          "notify(applicant)",
+          "write(approvals)"
         ]
       }
     },
@@ -394,7 +397,9 @@
       "path": "registry/auth.json",
       "data_policy": {
         "labels": [],
-        "sinks": []
+        "sinks": [
+          "write(sessions)"
+        ]
       }
     },
     {
@@ -545,7 +550,9 @@
           "internal",
           "pii"
         ],
-        "sinks": []
+        "sinks": [
+          "write(entity)"
+        ]
       }
     },
     {

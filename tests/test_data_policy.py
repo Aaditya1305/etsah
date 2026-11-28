@@ -48,6 +48,43 @@ def _manifest(name: str, **overrides):
     return manifest_from_dict(data)
 
 
+def _ai_task_source(effects: str, write_sink: bool = False, net_per_hour: int = 0) -> str:
+    write_rule = "    sink write(Timesheet) accepts pii, internal\n" if write_sink else ""
+    return snippet(
+        f"""
+        app demo
+          stack nextjs
+          entity Timesheet
+            id: Id
+            period_key: String @pii
+            status: String @internal
+          policy
+            labels pii, internal
+            sink emit(ast_hash) accepts internal
+        {write_rule}
+          custom collect_open
+            why "collect"
+            lines 2
+          pattern ai_task Collect
+            entity: Timesheet
+            trigger: schedule
+            schedule: 0 9 * * 1
+            steps: collect_open
+            effects: {effects}
+            audience: internal
+            spend_per_run: 0
+            spend_per_period: 0
+            period: weekly
+            net_per_hour: {net_per_hour}
+            emit_per_hour: 0
+            retries: 1
+            escalate_to: coordinator
+            idempotency_key: period_key
+            audit: ast_hash
+        """
+    )
+
+
 class TestPolicySyntax(unittest.TestCase):
     def test_entity_field_labels(self) -> None:
         app = parse_app(
@@ -99,6 +136,17 @@ class TestPolicySyntax(unittest.TestCase):
                       stack nextjs
                       policy
                         sink email accepts pii
+                    """
+                )
+            )
+        with self.assertRaises(ValueError):
+            parse_app(
+                snippet(
+                    """
+                    app demo
+                      stack nextjs
+                      policy
+                        sink net(foo*) rejects pii
                     """
                 )
             )
@@ -160,12 +208,105 @@ class TestManifestPolicy(unittest.TestCase):
         )
         errors = validate_manifest(manifest)
         self.assertTrue(any("must be strings" in error for error in errors))
+
     def test_bad_sink_effect_is_rejected(self) -> None:
         manifest = _manifest(
             "demo",
             data_policy={"labels": ["pii"], "sinks": {"email": {"accepts": ["pii"]}}},
         )
-        self.assertTrue(any("not an effect" in error for error in validate_manifest(manifest)))
+        self.assertTrue(any("not a sink" in error for error in validate_manifest(manifest)))
+        wildcard = _manifest(
+            "demo",
+            effects=["read(entity)", "net(payment)"],
+            data_policy={"labels": ["pii"], "sinks": {"net(*)": {"accepts": []}}},
+        )
+        self.assertTrue(any("concrete target" in error for error in validate_manifest(wildcard)))
+
+    def test_read_is_not_a_policy_sink(self) -> None:
+        with self.assertRaises(ValueError):
+            parse_app(
+                snippet(
+                    """
+                    app demo
+                      stack nextjs
+                      policy
+                        sink read(User) accepts pii
+                    """
+                )
+            )
+        manifest = _manifest(
+            "demo",
+            data_policy={"labels": ["pii"], "sinks": {"read(entity)": {"accepts": ["pii"]}}},
+        )
+        self.assertTrue(any("not a sink" in error for error in validate_manifest(manifest)))
+
+    def test_unknown_data_policy_key_is_rejected(self) -> None:
+        manifest = _manifest(
+            "demo",
+            data_policy={"labels": ["pii"], "sinks": {}, "rejcts": {}},
+        )
+        errors = validate_manifest(manifest)
+        self.assertTrue(any("unknown key" in error for error in errors))
+        nested = _manifest(
+            "demo",
+            data_policy={"labels": ["pii"], "sinks": {"net(email)": {"acceps": ["pii"]}}},
+        )
+        nested_errors = validate_manifest(nested)
+        self.assertTrue(any("unknown key 'acceps'" in error for error in nested_errors))
+
+    def test_data_policy_must_cover_non_read_effects(self) -> None:
+        manifest = _manifest(
+            "demo",
+            effects=["read(entity)", "net(payment)"],
+            data_policy={"labels": ["pii"], "sources": {}, "sinks": {}, "rejects": {}},
+        )
+        errors = validate_manifest(manifest)
+        self.assertTrue(any("does not cover effect 'net(payment)'" in error for error in errors))
+
+    def test_data_policy_wildcard_reject_does_not_cover_effect(self) -> None:
+        manifest = _manifest(
+            "demo",
+            effects=["read(entity)", "net(payment)"],
+            data_policy={
+                "labels": ["secret"],
+                "sources": {},
+                "sinks": {},
+                "rejects": {"net(*)": ["secret"]},
+            },
+        )
+        errors = validate_manifest(manifest)
+        self.assertTrue(any("does not cover effect 'net(payment)'" in error for error in errors))
+
+    def test_malformed_data_policy_is_reported(self) -> None:
+        cases = [
+            ([], "must be an object"),
+            ({"labels": ["pii"], "rejects": []}, "rejects must be an object"),
+            (
+                {
+                    "labels": ["pii"],
+                    "declassify": [
+                        {"label": "pii", "in": "masked", "roles": ["admin"], "extra": 1}
+                    ],
+                },
+                "unknown key 'extra'",
+            ),
+            (
+                {"labels": ["pii"], "sinks": {"net(email)": {}}},
+                "needs an accepts list",
+            ),
+            (
+                {"labels": ["pii"], "sinks": {"net(foo*)": {"accepts": []}}},
+                "concrete target",
+            ),
+            (
+                {"labels": ["pii"], "rejects": {"net(foo*)": ["pii"]}},
+                "malformed wildcard",
+            ),
+        ]
+        for policy, expected in cases:
+            with self.subTest(policy=policy):
+                errors = validate_manifest(_manifest("demo", data_policy=policy))
+                self.assertTrue(any(expected in error for error in errors), errors)
 
     def test_index_summarizes_policy(self) -> None:
         manifest = _manifest(
@@ -302,6 +443,200 @@ class TestPolicyMerge(unittest.TestCase):
         self.assertEqual(
             [d for d in validate(app, self.registry) if d.severity == "error"], []
         )
+
+    def test_exact_accepts_replaces_wildcard_accepts(self) -> None:
+        app = parse_app(
+            snippet(
+                """
+                app demo
+                  stack nextjs
+                  entity User
+                    id: Id
+                    email: Email @pii
+                  policy
+                    labels pii, internal
+                    sink net(*) accepts pii, internal
+                    sink net(email) accepts internal
+                  pattern notify
+                    channel: email
+                """
+            )
+        )
+        errors = [d for d in validate(app, self.registry) if d.severity == "error"]
+        self.assertTrue(any("does not accept" in error.message for error in errors))
+        security = analyze_security(app, self.registry)
+        self.assertEqual(security.sinks["net(email)"]["accepts"], ["internal"])
+
+    def test_exact_rejects_only_keeps_wildcard_accepts(self) -> None:
+        app = parse_app(
+            snippet(
+                """
+                app demo
+                  stack nextjs
+                  entity User
+                    id: Id
+                    email: Email @pii
+                    department: String @internal
+                    token: String @secret
+                  policy
+                    labels pii, internal, secret
+                    sink net(*) accepts pii, internal
+                    sink net(email) rejects secret
+                  pattern notify
+                    channel: email
+                """
+            )
+        )
+        self.assertEqual(
+            [d for d in validate(app, self.registry) if d.severity == "error"], []
+        )
+        security = analyze_security(app, self.registry)
+        self.assertEqual(
+            security.sinks["net(email)"],
+            {"accepts": ["internal", "pii"], "rejects": ["secret"]},
+        )
+
+    def test_report_sinks_use_pattern_intersection(self) -> None:
+        policy = {
+            "labels": ["pii"],
+            "sources": {"entity": ["pii"]},
+            "sinks": {"net(email)": {"accepts": ["pii"]}},
+            "rejects": {},
+        }
+        registry = dict(self.registry)
+        registry["ping"] = _manifest(
+            "ping",
+            effects=["read(entity)", "net(email)"],
+            data_policy=policy,
+        )
+        app = parse_app(
+            snippet(
+                """
+                app demo
+                  stack nextjs
+                  entity User
+                    id: Id
+                    email: Email @pii
+                  policy
+                    labels pii, internal
+                    sink net(email) accepts pii, internal
+                  pattern ping Users
+                    entity: User
+                """
+            )
+        )
+        self.assertEqual([d for d in validate(app, registry) if d.severity == "error"], [])
+        security = analyze_security(app, registry)
+        self.assertEqual(security.sinks["net(email)"], {"accepts": ["pii"], "rejects": []})
+
+    def test_app_accepts_prevent_false_guarantee(self) -> None:
+        policy = {
+            "labels": ["pii", "internal"],
+            "sources": {"entity": ["pii"]},
+            "sinks": {"net(email)": {"accepts": ["internal"]}},
+        }
+        registry = dict(self.registry)
+        registry["ping"] = _manifest(
+            "ping",
+            effects=["read(entity)", "net(email)"],
+            data_policy=policy,
+        )
+        app = parse_app(
+            snippet(
+                """
+                app demo
+                  stack nextjs
+                  entity User
+                    id: Id
+                    email: Email @pii
+                  policy
+                    labels pii, internal
+                    sink net(email) accepts pii, internal
+                  pattern ping Users
+                    entity: User
+                """
+            )
+        )
+        self.assertEqual([d for d in validate(app, registry) if d.severity == "error"], [])
+        security = analyze_security(app, registry)
+        self.assertEqual(security.sinks["net(email)"]["accepts"], ["internal"])
+        self.assertNotIn("no pii to net(email)", security.guarantees)
+
+    def test_source_field_typo_is_an_error(self) -> None:
+        policy = {
+            "labels": ["pii"],
+            "sources": {"entity.nope": ["pii"]},
+            "sinks": {},
+        }
+        registry = dict(self.registry)
+        registry["ping"] = _manifest("ping", data_policy=policy)
+        app = parse_app(
+            snippet(
+                """
+                app demo
+                  stack nextjs
+                  entity User
+                    id: Id
+                    email: Email @pii
+                  pattern ping Users
+                    entity: User
+                """
+            )
+        )
+        errors = [d for d in validate(app, registry) if d.severity == "error"]
+        self.assertTrue(any("unknown field 'nope'" in error.message for error in errors), errors)
+
+    def test_ai_task_dynamic_write_is_in_flow(self) -> None:
+        app = parse_app(_ai_task_source("read, write", write_sink=True))
+        diags = validate(app, self.registry)
+        self.assertEqual([d for d in diags if d.severity == "error"], [])
+        security = analyze_security(app, self.registry)
+        flow = security.flows[0]
+        self.assertIn("write(Timesheet)", flow["sinks"])
+        self.assertIn("emit(ast_hash)", flow["sinks"])
+        self.assertEqual(
+            security.sinks["write(Timesheet)"],
+            {"accepts": ["internal", "pii"], "rejects": []},
+        )
+        self.assertNotIn("no pii to write(Timesheet)", security.guarantees)
+
+    def test_ai_task_read_only_does_not_need_write_sink(self) -> None:
+        app = parse_app(_ai_task_source("read"))
+        diags = validate(app, self.registry)
+        self.assertEqual([d for d in diags if d.severity == "error"], [])
+        security = analyze_security(app, self.registry)
+        self.assertNotIn("write(Timesheet)", security.flows[0]["sinks"])
+        self.assertNotIn("write(Timesheet)", security.sinks)
+
+    def test_ai_task_dynamic_net_without_sink_is_an_error(self) -> None:
+        app = parse_app(_ai_task_source("read, net", net_per_hour=10))
+        errors = [d for d in validate(app, self.registry) if d.severity == "error"]
+        self.assertTrue(
+            any("no net(...) sink rule" in error.message for error in errors), errors
+        )
+
+    def test_no_blanket_guarantee_when_flow_has_no_labels(self) -> None:
+        app = parse_app(
+            snippet(
+                """
+                app demo
+                  stack nextjs
+                  entity User
+                    id: Id
+                    email: Email @pii
+                    department: String @internal
+                  policy
+                    labels pii, internal
+                    sink net(email) accepts pii, internal
+                  pattern notify
+                    channel: email
+                """
+            )
+        )
+        diags = validate(app, self.registry)
+        self.assertEqual([d for d in diags if d.severity == "error"], [])
+        security = analyze_security(app, self.registry)
+        self.assertEqual(security.guarantees, [])
 
     def test_reject_conflict_is_an_error(self) -> None:
         app = parse_app(
@@ -654,7 +989,10 @@ class TestSecurityJson(unittest.TestCase):
             security = json.loads((out / "security.json").read_text(encoding="utf-8"))
             self.assertFalse(security["verified"])
             self.assertEqual(security["guarantees"], [])
-            self.assertEqual(security["flows"][0]["sinks"], ["notify(manager)", "notify(applicant)", "emit(audit)"])
+            self.assertEqual(
+                security["flows"][0]["sinks"],
+                ["write(approvals)", "notify(manager)", "notify(applicant)", "emit(audit)"],
+            )
 
     def test_existing_manifest_policies_are_valid(self) -> None:
         registry = load_registry(DEFAULT_REGISTRY)
