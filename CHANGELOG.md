@@ -6,6 +6,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/). It has not
 
 ### Fixed
 
+- CI now runs the `verify` job on Python 3.12 and 3.13 with `fail-fast: false`, and `pyproject.toml` lists a Python 3.13 classifier. The composite action receives the matrix version, so its internal `setup-python` step does not silently fall back to 3.12.
 - `pip install .` can run `etsahc`. The compiler imports `staffing_rules` from the installed package, and still imports it as a neighbor when `python3 etsahc.py` is run from `patterns/`.
 - The pattern registry, example specs, and bench files are declared as package data, so an installed `etsahc` or `proutc` loads them from the installed copy. CI installs the package in a fresh virtualenv outside the checkout and smoke-tests `etsah`, `etsahc`, `etsah-mcp`, `prout`, `proutc`, and `prout-mcp`. The legacy commands still warn on stderr.
 
