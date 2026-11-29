@@ -29,9 +29,9 @@ Out of scope: applications people build with Etsah, third-party services named i
 
 ## Supported versions
 
-No release is tagged yet. Security fixes apply to the `main` branch. A future `v0.1.0` tag is an owner decision, listed in [docs/launch-checklist.md](docs/launch-checklist.md).
+Tags `v0.1.0` through `v0.6.0` exist, and each has a GitHub Release. Security fixes apply to the `main` branch.
 
 | Version | Status |
 |---|---|
 | `main` | Prototype. Reports welcome |
-| tagged releases | None yet |
+| `v0.1.0` through `v0.6.0` | Tagged |

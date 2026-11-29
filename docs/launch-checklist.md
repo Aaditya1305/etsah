@@ -162,7 +162,7 @@ main で今日動くのは次です。
 
 支出の上限と、外部へのメール・支払い・契約変更の人間ゲートは、agent / task の静的検査として入っています。cron は動かさず、予算の残数も冪等ストアもありません。ブラウザの playground は docs/playground/ にあり、GitHub Pages を有効にすると公開されます。MCP は `python3 etsah.py mcp` です。
 
-Python 3.12 だけで動きます。
+Python 3.12 と 3.13 で動き、CI の verify もこの二つです。
 
 git clone https://github.com/RyujiHashimoto/etsah.git && cd etsah
 python3 etsah.py check examples/refund_fixed.etsah
