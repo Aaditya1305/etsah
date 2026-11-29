@@ -2,11 +2,13 @@
 
 この文書は、リポジトリを世界向けに出しやすくしたあとに、**オーナーが自分で決めて実行するもの**の一覧です。この Pull Request では、設定変更、リリース、Issue 作成、PyPI への公開、告知の投稿はしていません。
 
+> 更新: 2026-11-29（Asia/Tokyo）。`main` の `9a690e3` を確認しました。この更新は事実確認だけで、GitHub Pages、PyPI、タグ、GitHub Release、Issue、リポジトリ設定は変更していません。
+
 英語 README の先頭は、次の一文です。
 
 > Contracts for AI agents: declare effects and approvals, catch unsafe automations before they run.
 
-#13 から #16 が main に入ったあと、このブランチへ取り込みました。効果の一致、通信先の許可リスト、事前条件、AST ハッシュ、`agent` / `task` の人間ゲート、整数円の予算、MCP、ブラウザの playground はツリーにあります。cron の実行、予算の残数、冪等ストアはありません。人材派遣は産業の一例です。告知は、動く検査と、まだ実行しないものとを分けて書いてください。
+現在の `main` には、効果の一致、通信先の許可リスト、事前条件、AST ハッシュ、`agent` / `task` の人間ゲート、整数円の予算、MCP、ブラウザの playground があります。cron の実行、予算の残数、冪等ストアはありません。人材派遣は産業の一例です。告知は、動く検査と、まだ実行しないものとを分けて書いてください。
 
 サンプルや告知に、個人の電話番号・住所・顧客情報・社内情報は入れないでください。作者名が要る箇所は `Ryuji Hashimoto (J-PROUT Inc.)` に揃えています。`LICENSE` の既存の著作権表示は変えていません。
 
@@ -22,38 +24,41 @@ Contracts for AI agents: declare effects and approvals, catch unsafe automations
 
 topics は現状を残し、`static-analysis` を足すかどうかを決めてください。`formal-verification` は付けない方がよいです。線形算術の事前条件までで、定理証明器ではありません。
 
-ホームページ欄は空です。GitHub Pages を有効にしたあとで、デモの URL を入れるかどうかを決めてください。
+ホームページ欄は空です。GitHub Pages を有効にしたあとで、playground の URL `https://ryujihashimoto.github.io/etsah/playground/` を入れるかどうかを決めてください。
 
 ## 2. PyPI への公開
 
 公開していません。`pyproject.toml` の配布名は `prout-lang`、コマンド名は `etsah`、`etsahc`、`etsah-mcp` です。一つマイナー版のあいだ、`prout`、`proutc`、`prout-mcp` も動きます。依存は標準ライブラリだけです。
 
-2026-11-23 に `https://pypi.org/pypi/prout-lang/json` と `https://pypi.org/pypi/prout/json` を GET し、どちらも 404 でした。公開直前にもう一度確認してください。名前は先に取られることがあります。
+2026-11-29 に `https://pypi.org/pypi/etsah/json`、`https://pypi.org/pypi/etsah-lang/json`、`https://pypi.org/pypi/prout-lang/json`、`https://pypi.org/pypi/prout/json` を GET し、4つとも 404 でした。公開直前にもう一度確認してください。名前は先に取られることがあります。
 
-公開するなら、オーナーのマシンから `twine` で行ってください。このリポジトリにアップロード用のトークンやワークフローは置いていません。版は `0.1.0` です。タグを打つ前にアップロードすると、タグと版がずれます。
+公開するなら、オーナーのマシンから `twine` で行ってください。このリポジトリにアップロード用のトークンやワークフローは置いていません。`pyproject.toml` の版は `0.1.0` のままです。既存タグは `v0.6.0` まであるので、PyPI に出す前に版とタグの対応を決めてください。タグを打つ前にアップロードすると、タグと版がずれます。
 
-## 3. GitHub Pages で demo.html
+## 3. GitHub Pages で playground を公開する
 
 Pages は無効のままです。有効にしていません。
 
-`patterns/build/` は gitignore されているので、生成した `demo.html` はコミットされていません。出すなら、次のどちらかです。
+公開する場合の入口は `docs/playground/index.html` です。canonical は `https://ryujihashimoto.github.io/etsah/playground/` を指しています。Pages の source を `/docs` にすると、このファイルは同じ URL で公開されます。ホームページ欄に入れる候補もこの URL です。
 
-- Actions で `python3 patterns/etsahc.py build patterns/examples/expense.etsah --out patterns/build/expense` を実行し、`demo.html` を Pages に上げる。
-- 生成物を一度だけコミットする。生成のたびに差分が出るので、Actions の方が扱いやすいです。
+`demo.html` は `patterns/build/` に生成され、gitignore されています。Pages の入口にはせず、必要なときだけ Actions で `python3 patterns/etsahc.py build patterns/examples/expense.etsah --out patterns/build/expense` を実行し、成果物を別に公開してください。`demo.html` はサーバなしで開く承認デモで、経費精算の例です。人材派遣のビルドは `demo.html` を出しません。
 
-`demo.html` はサーバなしで開く HTML です。経費精算の承認デモが、今のツリーで人間のゲートを見せる例です。人材派遣のビルドは `demo.html` を出しません。
-
-`human-view.html` はリポジトリに含まれています。Pages の入口をデモにするか、人間向けビューにするかも決めてください。
+`human-view.html` はリポジトリに含まれていますが、Pages の入口は playground にします。
 
 ## 4. Discussions を有効にする
 
-2026-11-23 時点で Discussions は無効です。有効化は設定変更なので、ここでは行っていません。有効にしたあとの入口は `https://github.com/RyujiHashimoto/etsah/discussions` です。質問の既定は、それまで GitHub Issues のままにしています。
+2026-11-29 時点で Discussions は無効です。有効化は設定変更なので、ここでは行っていません。有効にしたあとの入口は `https://github.com/RyujiHashimoto/etsah/discussions` です。質問の既定は、それまで GitHub Issues のままにしています。
 
-## 5. リリースタグ v0.1.0
+## 5. リリースとタグ
 
-タグも GitHub Release も作っていません。`CHANGELOG.md` は Unreleased のままです。
+2026-11-29 時点で、`v0.1.0` から `v0.6.0` までのタグと GitHub Release が既にあります。`CHANGELOG.md` は Unreleased のままで、既存リリースの名前は PROUT 時代のものです。この PR では新しいタグや GitHub Release を作っていません。
 
-打つなら、この文書の公開判断が終わったあとの `main` に `v0.1.0` を打ってください。中身は試作です。リリースノートには、効果と承認の検査が動くこと、支出上限と `agent` / `task` は未搭載であること、生成物は見積もりとデモで実ソースではないこと、を書いてください。
+次にリリースを出すときは、`CHANGELOG.md` を更新し、既存タグとの差分を確認したうえで、現在の `main` にタグを打ってください。リリースノートには、次を書いてください。
+
+- 効果と承認の検査が動くこと
+- `agent` / `task` の静的検査、整数円の支出上限、外部メール・支払い・契約変更の人間ゲートが `main` にあること
+- cron の実行、予算の残数カウンタ、冪等ストアはまだないこと
+- パターン層の `data_policy` / `security.json` と情報フローラベルが動くこと
+- 生成物は見積もりとデモで、実ソースではないこと
 
 ## 6. 連絡先メールと非公開の脆弱性報告
 
@@ -115,16 +120,13 @@ I have been prototyping a small contract language aimed at AI agents, and I woul
 
 The split is: one program writes a spec, a deterministic checker accepts or rejects it, and a human reads a generated summary. The checker is not the model that wrote the spec.
 
-On main today the contract layer checks:
+On main today:
 
-- effect completeness (read, write, net, spend, emit). A flow must declare exactly the union of the effects it calls.
-- a network allow list (E-POLICY; the default allowed target is stripe)
-- preconditions in linear arithmetic (false is E-PRE, unproved is a visible runtime guard)
-- a canonical AST hash
+- The contract layer checks effect completeness (read, write, net, spend, emit), a network allow list (E-POLICY; the default allowed target is stripe), preconditions in linear arithmetic (false is E-PRE, unproved is a visible runtime guard), and a canonical AST hash.
+- The agent/task layer adds integer-yen spend budgets, hourly net/emit limits, and a required human gate before external email, payment, or a contract change.
+- The pattern layer is separate. Patterns are JSON manifests. A spec fills slots, and the compiler checks them and estimates an app skeleton. An approval pattern produces a static demo.html where a later step runs only after a person approves. Hook arguments for a notify pattern (channel, recipient versus declared roles) are checked. The pattern layer also checks information-flow labels through `data_policy` and writes `security.json`.
 
-The pattern layer is separate. Patterns are JSON manifests. A spec fills slots, and the compiler checks them and estimates an app skeleton. An approval pattern produces a static demo.html where a later step runs only after a person approves. Hook arguments for a notify pattern (channel, recipient versus declared roles) are checked.
-
-What is not on main: numeric spend and rate budgets, a required human gate specifically for external email, payment, and contract changes, and agent/task syntax. The pattern-layer draft is an open pull request. The contract-layer syntax is not opened yet. I am not claiming those as available.
+What is not on main: cron execution, an integer-yen remaining-budget counter, and an idempotency store. The pattern compiler still emits reports, demos, and manifests, not real API or database source.
 
 It is deliberately not a superset of existing languages. 1/2, generics syntax, and undefined behavior cannot share one meaning. impl stays in the host language.
 
@@ -213,9 +215,9 @@ MIT です。https://github.com/RyujiHashimoto/etsah
 ```
 Etsah is a prototype for AI agents: declare effects and approvals, catch unsafe automations before they run.
 
-Today: effect checks, a network allow list, preconditions, an AST hash, and an approval demo.
+Today: effect checks, a network allow list, preconditions, an AST hash, agent/task spend and rate budgets, required human gates for external email, payment, and contract changes, information-flow labels, and an approval demo.
 
-In progress: spend/rate budgets and required human gates for external email, payment, and contract changes.
+Not yet: cron execution, a remaining-budget counter, and an idempotency store.
 
 MIT, Python stdlib only.
 https://github.com/RyujiHashimoto/etsah
@@ -226,9 +228,9 @@ https://github.com/RyujiHashimoto/etsah
 ```
 Etsah は、AIエージェントが実行前に許される効果と承認を宣言し、危険な自動化を検査で止める言語の試作です。
 
-今日動くのは、効果の一致、通信先の許可リスト、事前条件、ASTハッシュ、承認デモです。
+今日動くのは、効果の一致、通信先の許可リスト、事前条件、ASTハッシュ、agent/task の支出・回数上限、外部メール・支払い・契約変更の人間ゲート、情報フローラベル、承認デモです。
 
-支出の上限と、外部メール・支払い・契約変更のゲートは、静的検査です。cron と残数のカウンタはまだ動きません。
+cron の実行、予算の残数カウンタ、冪等ストアはまだありません。
 
 MIT。Python の標準ライブラリだけ。
 https://github.com/RyujiHashimoto/etsah
@@ -236,7 +238,7 @@ https://github.com/RyujiHashimoto/etsah
 
 ## 8. good first issue の候補
 
-Issue は作っていません。オーナーが採用するものだけ開いてください。`etsah.py` と `patterns/etsahc.py` は #9 と #10 が編集中なので、候補はどれもその二ファイルを変えません。ラベル `good first issue` と `documentation` がリポジトリにあります。
+Issue は作っていません。オーナーが採用するものだけ開いてください。`etsah.py` の検証器はリファクタリングしない、という既存ルールに従ってください。`patterns/etsahc.py` を変える候補は、変更範囲とテストを Pull Request に明記してください。ラベル `good first issue` と `documentation` がリポジトリにあります。
 
 ### 候補 1
 
@@ -249,7 +251,7 @@ Keep patterns/PATTERNS.md as the Japanese original. Add patterns/PATTERNS.en.md 
 
 Do not change the meaning of the Japanese file. If you are unsure of a term, leave the English awkward and note it in the pull request, rather than inventing a feature.
 
-Do not edit etsah.py or patterns/etsahc.py. Pull requests #9 and #10 are already editing them.
+Do not edit etsah.py or patterns/etsahc.py.
 
 Check: the new file covers every heading in PATTERNS.md, and both files link to each other.
 ```
@@ -277,11 +279,11 @@ Title: `Translate docs/information-flow.md into docs/information-flow.en.md`
 Body:
 
 ```
-docs/information-flow.md is a design note for labels such as pii and secret. The checker does not implement it.
+docs/information-flow.md documents the implemented information-flow checks: labels such as pii and secret on fields and values, policy sinks with accepts/rejects, declassify with roles, and implicit flow through if/else. The checker implements these rules.
 
-Add an English translation. Do not implement labels, and do not edit etsah.py or patterns/etsahc.py. The Japanese note stays the original.
+Add an English translation. Do not change checker behavior, and do not edit etsah.py or patterns/etsahc.py. The Japanese note stays the original.
 
-In the pull request, say that the translation describes a design, not a shipped check. Link the two files from the English README's documentation table.
+In the pull request, say that the translation documents the current checker. Link the two files from the English README's documentation table.
 ```
 
 ### 候補 4
@@ -295,23 +297,23 @@ Add a small contract sample, examples/hello.etsah, with English `doc` strings an
 
 `python3 etsah.py check examples/hello.etsah` should exit 0.
 
-Add a unittest that runs that check. Follow tests/support.py. Do not edit etsah.py, patterns/etsahc.py, or the files pull requests #9 and #10 already touch (SPEC.md beyond a link, the lexer tests, ci.yml).
+Add a unittest that runs that check. Follow tests/support.py. Do not edit etsah.py or patterns/etsahc.py. Keep the change to the sample, its test, and a link from the docs.
 
 Keep the sample smaller than examples/refund_fixed.etsah. One op, one flow, effects that match.
 ```
 
 ### 候補 5
 
-Title: `Write docs/diagnostics.md, a table of checker codes`
+Title: `Translate docs/diagnostics.md into docs/diagnostics.ja.md`
 
 Body:
 
 ```
-Add docs/diagnostics.md in English. One row per code the checkers already emit, including E-EFF, E-PRE, W-PRE, E-TYPE, E-FLOW, E-POLICY, E-HOOK, E-HOOK-ARG, E-SLOT, W-SLOT.
+docs/diagnostics.md already exists and lists the diagnostic codes the checkers emit, with the layer, meaning, and a test or example pointer.
 
-For each row: the layer (contract or pattern), the meaning in one sentence, and a pointer to an existing test or example. Do not invent codes.
+Add docs/diagnostics.ja.md as a Japanese translation. Keep the English page as the original. Every row in the English table should appear in the Japanese table with the same code and layer.
 
-Do not change etsah.py or patterns/etsahc.py. Do not change behavior to make a message easier to document.
+Do not invent codes, do not change checker behavior, and do not edit etsah.py or patterns/etsahc.py. Link the two pages to each other.
 
-Link the page from the English README.
+Check: a reader can look up E-IFLOW-SINK, E-POLICY, and W-PRE in the Japanese page and find the same meaning and pointer as the English page.
 ```
