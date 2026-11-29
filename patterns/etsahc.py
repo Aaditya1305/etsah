@@ -271,6 +271,7 @@ def parse_custom(lines: list[Line], i: int) -> tuple[CustomBlock, int]:
 
 
 _SINK_EFFECT = re.compile(r"(read|write|net|spend|emit|notify)\(([A-Za-z0-9_.*-]+)\)")
+_POLICY_SINK_EFFECT = re.compile(r"(write|net|spend|emit|notify)\(([A-Za-z0-9_.*-]+)\)")
 
 
 def _label_list(raw: str, line: int) -> list[str]:
@@ -301,11 +302,14 @@ def parse_policy(lines: list[Line], i: int) -> tuple[AppPolicy, int]:
                     policy.labels.append(label)
         elif text.startswith("sink "):
             m = re.fullmatch(r"sink\s+([a-z]+\([^)]*\))\s*(.*)", text)
-            if not m or not _SINK_EFFECT.fullmatch(m.group(1)):
+            if not m or not _POLICY_SINK_EFFECT.fullmatch(m.group(1)):
                 raise ValueError(f"bad sink rule {text!r} (line {no})")
             effect = m.group(1)
+            target = effect.split("(", 1)[1][:-1]
+            if "*" in target and target != "*":
+                raise ValueError(f"bad sink target {effect!r} (line {no})")
             rest = m.group(2)
-            rule = policy.sinks.setdefault(effect, {"accepts": [], "rejects": []})
+            rule = policy.sinks.setdefault(effect, {})
             clauses = list(
                 re.finditer(r"(accepts|rejects)\s+([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)*)", rest)
             )
@@ -317,9 +321,10 @@ def parse_policy(lines: list[Line], i: int) -> tuple[AppPolicy, int]:
                     raise ValueError(f"bad sink rule {text!r} (line {no})")
                 consumed = clause.end()
                 key = clause.group(1)
+                labels = rule.setdefault(key, [])
                 for label in _label_list(clause.group(2), no):
-                    if label not in rule[key]:
-                        rule[key].append(label)
+                    if label not in labels:
+                        labels.append(label)
             if rest[consumed:].strip():
                 raise ValueError(f"bad sink rule {text!r} (line {no})")
         elif text.startswith("declassify "):
@@ -462,6 +467,9 @@ def _validate_data_policy(policy: dict) -> list[str]:
     errors: list[str] = []
     if not isinstance(policy, dict):
         return ["data_policy must be an object"]
+    for key in policy:
+        if key not in {"labels", "sources", "sinks", "rejects", "declassify"}:
+            errors.append(f"data_policy has unknown key {key!r}")
     labels = policy.get("labels", [])
     if not isinstance(labels, list) or any(
         not isinstance(label, str) or not re.fullmatch(r"[A-Za-z_]\w*", label) for label in labels
@@ -491,12 +499,23 @@ def _validate_data_policy(policy: dict) -> list[str]:
         errors.append("data_policy.sinks must be an object")
         sinks = {}
     for effect, rule in sinks.items():
-        if not isinstance(effect, str) or not _SINK_EFFECT.fullmatch(effect):
-            errors.append(f"data_policy sink {effect!r} is not an effect like net(email)")
+        if not isinstance(effect, str) or not _POLICY_SINK_EFFECT.fullmatch(effect):
+            errors.append(f"data_policy sink {effect!r} is not a sink like net(email)")
+            continue
+        if "*" in effect:
+            errors.append(
+                f"data_policy sink {effect!r} must name a concrete target; "
+                "use rejects for wildcard rules"
+            )
             continue
         if not isinstance(rule, dict):
             errors.append(f"data_policy sink {effect!r} must be an object")
             continue
+        for key in rule:
+            if key not in {"accepts"}:
+                errors.append(f"data_policy sink {effect!r} has unknown key {key!r}")
+        if "accepts" not in rule:
+            errors.append(f"data_policy sink {effect!r} needs an accepts list")
         accepts = rule.get("accepts", [])
         if not isinstance(accepts, list):
             errors.append(f"data_policy sink {effect!r} accepts must be a list")
@@ -512,11 +531,18 @@ def _validate_data_policy(policy: dict) -> list[str]:
         errors.append("data_policy.rejects must be an object")
         rejects = {}
     for effect, rejected in rejects.items():
-        if not isinstance(effect, str) or not _SINK_EFFECT.fullmatch(effect):
-            errors.append(f"data_policy reject {effect!r} is not an effect like net(*)")
+        if not isinstance(effect, str) or not _POLICY_SINK_EFFECT.fullmatch(effect):
+            errors.append(f"data_policy reject {effect!r} is not a sink like net(*)")
             continue
-        if not isinstance(rejected, list):
-            errors.append(f"data_policy reject {effect!r} must be a label list")
+        target = effect.split("(", 1)[1][:-1]
+        if "*" in target and target != "*":
+            errors.append(
+                f"data_policy reject {effect!r} has a malformed wildcard; "
+                "use kind(*) for a wildcard"
+            )
+            continue
+        if not isinstance(rejected, list) or not rejected:
+            errors.append(f"data_policy reject {effect!r} needs a non-empty label list")
             continue
         for label in rejected:
             if not isinstance(label, str):
@@ -532,6 +558,9 @@ def _validate_data_policy(policy: dict) -> list[str]:
         if not isinstance(rule, dict):
             errors.append("data_policy.declassify entries must be objects")
             continue
+        for key in rule:
+            if key not in {"label", "in", "scope", "roles", "role"}:
+                errors.append(f"data_policy declassify has unknown key {key!r}")
         label = rule.get("label")
         scope = rule.get("in") or rule.get("scope")
         roles = rule.get("roles", [rule.get("role")] if rule.get("role") else [])
@@ -544,6 +573,14 @@ def _validate_data_policy(policy: dict) -> list[str]:
         if not isinstance(roles, list) or not roles or any(not isinstance(r, str) for r in roles):
             errors.append("data_policy declassify needs a role or roles")
     return errors
+
+
+def _data_policy_covers_effect(policy: dict, effect: str) -> bool:
+    """Every non-read effect must be named by a concrete sink rule."""
+    if effect.startswith("read("):
+        return True
+    sinks = policy.get("sinks", {}) or {}
+    return effect in sinks
 
 
 def validate_manifest(m: PatternManifest) -> list[str]:
@@ -598,6 +635,19 @@ def validate_manifest(m: PatternManifest) -> list[str]:
         errors.extend(_validate_automation(m))
     if m.data_policy is not None:
         errors.extend(_validate_data_policy(m.data_policy))
+        if not isinstance(m.data_policy, dict):
+            return errors
+        if not isinstance(m.effects, list):
+            errors.append("effects must be a list")
+        else:
+            for effect in m.effects:
+                if not isinstance(effect, str) or not _SINK_EFFECT.fullmatch(effect):
+                    errors.append(f"effect {effect!r} is not an effect like read(entity)")
+                elif not _data_policy_covers_effect(m.data_policy, effect):
+                    errors.append(
+                        f"data_policy does not cover effect {effect!r}; "
+                        "add a concrete sinks rule for it"
+                    )
     return errors
 
 
@@ -1582,15 +1632,54 @@ def _resolve_source(source: str, pattern: PatternUse, entity: Optional[Entity]) 
     return source, ""
 
 
+def _dynamic_effect_kinds(manifest: PatternManifest, use: PatternUse) -> list[str]:
+    """Effects declared through an automation `effects` slot, if any."""
+    auto = manifest.automation or {}
+    slot = auto.get("effects_slot")
+    if not isinstance(slot, str) or slot not in use.slots:
+        return []
+    return parse_effect_list(use.slots[slot]) or []
+
+
+def _pattern_used_effects(
+    manifest: PatternManifest, use: PatternUse, entity: Optional[Entity]
+) -> set[str]:
+    """Sinks that this pattern use can actually reach.
+
+    Automation patterns add effects through a slot. Include those effects so
+    a write declared by the app cannot disappear from `security.json`.
+    """
+    used = {_resolve_effect(effect, use) for effect in manifest.effects}
+    if not manifest.automation:
+        return used
+    for kind in _dynamic_effect_kinds(manifest, use):
+        if kind == "write":
+            used.add(_resolve_effect("write(entity)", use))
+        elif kind == "emit":
+            used.add(_resolve_effect("emit(audit)", use))
+        elif kind in {"net", "spend"}:
+            used.add(f"{kind}(*)")
+    return used
+
+
 def _app_sink_rule(app: App, effect: str) -> tuple[set[str], set[str]]:
+    """Resolve app accepts/rejects like the contract-layer policy.
+
+    A concrete accepts rule replaces the wildcard accepts rule; rejects from
+    both are additive. This mirrors `Checker.resolve_sink` in etsah.py.
+    """
     kind = effect.split("(", 1)[0]
-    accepts: set[str] = set()
-    rejects: set[str] = set()
-    for key in (effect, f"{kind}(*)"):
-        rule = app.policy.sinks.get(key)
-        if rule:
-            accepts.update(rule.get("accepts", []))
-            rejects.update(rule.get("rejects", []))
+    exact = app.policy.sinks.get(effect)
+    wildcard = app.policy.sinks.get(f"{kind}(*)")
+    if exact is not None and "accepts" in exact:
+        accepts = set(exact.get("accepts", []))
+    elif wildcard:
+        accepts = set(wildcard.get("accepts", []))
+    else:
+        accepts = set()
+    rejects = set(exact.get("rejects", [])) if exact else set()
+    if wildcard:
+        rejects |= set(wildcard.get("rejects", []))
     return accepts, rejects
 
 
@@ -1657,11 +1746,16 @@ def analyze_security(app: App, registry: dict[str, PatternManifest]) -> Security
                     )
 
     # Start from the app policy so sinks with no pattern use are still visible.
-    for effect, rule in app.policy.sinks.items():
+    # Resolve exact/wildcard accepts here as well, so the report never shows a
+    # broader allow set than the contract-layer checker would use.
+    for effect in app.policy.sinks:
+        accepts, rejects = _app_sink_rule(app, effect)
         report.sinks[effect] = {
-            "accepts": sorted(set(rule.get("accepts", []))),
-            "rejects": sorted(set(rule.get("rejects", []))),
+            "accepts": sorted(accepts),
+            "rejects": sorted(rejects),
         }
+
+    pattern_sink_effects: set[str] = set()
 
     for use in app.patterns:
         manifest = registry.get(use.name)
@@ -1689,6 +1783,20 @@ def analyze_security(app: App, registry: dict[str, PatternManifest]) -> Security
             "declassify": [],
             "labels": [],
         }
+        used_effects = _pattern_used_effects(manifest, use, entity)
+        sink_kinds = {
+            effect.split("(", 1)[0]
+            for effect in (policy.get("sinks", {}) or {})
+            if isinstance(effect, str)
+        }
+        for kind in _dynamic_effect_kinds(manifest, use):
+            if kind != "read" and kind not in sink_kinds:
+                problem(
+                    "E-POLICY",
+                    f"pattern {use.name} declares dynamic effect {kind!r} "
+                    f"but data_policy has no {kind}(...) sink rule",
+                    use.line,
+                )
         for source, declared in (policy.get("sources", {}) or {}).items():
             resolved, field = _resolve_source(source, use, entity)
             if not resolved:
@@ -1699,6 +1807,15 @@ def analyze_security(app: App, registry: dict[str, PatternManifest]) -> Security
                 problem(
                     "E-POLICY",
                     f"pattern {use.name} source {source!r} resolves to unknown entity {base!r}",
+                    use.line,
+                )
+                continue
+            target_entity = next((e for e in app.entities if e.name == base), None)
+            if field and target_entity is not None and field not in target_entity.fields:
+                problem(
+                    "E-POLICY",
+                    f"pattern {use.name} source {source!r} names unknown field {field!r} "
+                    f"on {base}",
                     use.line,
                 )
                 continue
@@ -1714,6 +1831,8 @@ def analyze_security(app: App, registry: dict[str, PatternManifest]) -> Security
 
         for effect, rule in (policy.get("sinks", {}) or {}).items():
             resolved = _resolve_effect(effect, use)
+            if manifest.automation and resolved not in used_effects:
+                continue
             needed = set(rule.get("accepts", []) or [])
             app_accepts, app_rejects = _app_sink_rule(app, resolved)
             missing = needed - app_accepts
@@ -1733,6 +1852,11 @@ def analyze_security(app: App, registry: dict[str, PatternManifest]) -> Security
                     use.line,
                 )
             merged = report.sinks.setdefault(resolved, {"accepts": [], "rejects": []})
+            if resolved not in pattern_sink_effects:
+                # An app-only rule may allow more labels than this pattern
+                # actually sends. Replace it with the pattern's effective set.
+                merged["accepts"] = []
+                pattern_sink_effects.add(resolved)
             merged["accepts"] = sorted(set(merged["accepts"]) | (needed & app_accepts))
             merged["rejects"] = sorted(set(merged["rejects"]) | app_rejects)
             flow["sinks"].append(resolved)
@@ -1792,7 +1916,6 @@ def analyze_security(app: App, registry: dict[str, PatternManifest]) -> Security
         if not wildcard:
             continue
         rule = report.sinks[effect]
-        rule["accepts"] = sorted(set(rule.get("accepts", [])) | set(wildcard.get("accepts", [])))
         rule["rejects"] = sorted(set(rule.get("rejects", [])) | set(wildcard.get("rejects", [])))
 
     for custom in app.customs:
@@ -1821,13 +1944,20 @@ def analyze_security(app: App, registry: dict[str, PatternManifest]) -> Security
     if not errors:
         if not report.labels:
             report.guarantees.append("no labeled data is declared")
-        elif not report.sinks:
-            report.guarantees.append("no labeled data leaves the app through a declared sink")
         else:
-            for effect in sorted(report.sinks):
-                rule = report.sinks[effect]
-                for label in report.labels:
-                    if label in rule.get("rejects", []) or label not in rule.get("accepts", []):
+            # Only claim what a declared flow actually carries. A blanket
+            # label x sink product overclaims for unused sinks and labels.
+            for flow in report.flows:
+                for effect in flow["sinks"]:
+                    app_accepts, app_rejects = _app_sink_rule(app, effect)
+                    for label in flow["labels"]:
+                        if label in app_rejects or label not in app_accepts:
+                            report.guarantees.append(f"no {label} to {effect}")
+            # Explicit app-level rejects remain useful even when no pattern
+            # currently sends to that sink.
+            for effect, rule in report.sinks.items():
+                for label in rule.get("rejects", []):
+                    if label in report.labels:
                         report.guarantees.append(f"no {label} to {effect}")
         report.guarantees = sorted(set(report.guarantees))
     return report

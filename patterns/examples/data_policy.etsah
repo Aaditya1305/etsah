@@ -16,6 +16,8 @@ app expense_flow
     note: String @pii
   policy
     labels pii, internal, secret
+    sink write(Expense) accepts pii, internal
+    sink write(approvals) accepts pii, internal
     sink notify(manager) accepts pii, internal
     sink notify(applicant) accepts pii, internal
     sink emit(audit) accepts internal

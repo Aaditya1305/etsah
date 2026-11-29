@@ -407,7 +407,7 @@ Design and limits: [docs/staffing.md](docs/staffing.md). The contract layer can 
 - Effect completeness, network allow list, human gates for external mail, payment, and contract changes, integer-yen budgets, hourly rate limits, retry bounds, and a required audit hash.
 - `Decimal` and calendar `Date` in preconditions. `1/2` is still not given one meaning.
 - Information-flow labels, including implicit flow through `if` / `else` branches. A condition's labels become the program-counter label of the values returned inside it, of the statements that follow a branch which can return, and of the sinks those statements run. Programs that do not use labels keep their previous AST hash.
-- Pattern-layer information flow: fields carry `@pii`-style labels, an app `policy` block allows or rejects sinks, and each manifest declares a `data_policy`. `build` writes `security.json` with flows, merged sinks, guarantees, unresolved items, and a `verified` flag. A labeled app that uses a pattern without `data_policy` fails closed with `E-POLICY`. When `auth.roles` is declared, every `declassify` role in the app policy and in a pattern's `data_policy` must be one of those roles.
+- Pattern-layer information flow: fields carry `@pii`-style labels, an app `policy` block allows or rejects sinks, and each manifest declares a `data_policy`. A manifest must cover every non-read effect with a concrete `sinks` rule; `rejects` alone and wildcard sinks do not count, and `read(...)` is a source, not a policy sink. `build` writes `security.json` with flow labels, effective sinks, flow-scoped guarantees, unresolved items, and a `verified` flag. A labeled app that uses a pattern without `data_policy` fails closed with `E-POLICY`. When `auth.roles` is declared, every `declassify` role in the app policy and in a pattern's `data_policy` must be one of those roles.
 - Diagnostics an agent can repair from: code, location, expected, actual, suggestion.
 - Human HTML from the AST (`render.py`) and a static browser playground (`docs/playground/`).
 - Import of MCP and OpenAI tool lists into `op` declarations (`etsah import`).
@@ -429,6 +429,7 @@ Prototype. No release tag. Not published to PyPI. `build` emits a report, a demo
 | [docs/en/comparison.md](docs/en/comparison.md) | English | Cedar, OPA, guardrails, effect systems |
 | [docs/en/mcp.md](docs/en/mcp.md) | English | MCP server and guard |
 | [docs/mcp.ja.md](docs/mcp.ja.md) | Japanese | MCP server and guard |
+| [docs/diagnostics.md](docs/diagnostics.md) | English | Every diagnostic code the contract and pattern checkers emit, with its layer and meaning. If it disagrees with `SPEC.md`, `SPEC.md` wins |
 | [docs/playground/index.html](docs/playground/index.html) | Browser | Static checker. Needs GitHub Pages to be public |
 | [docs/ai_automation.md](docs/ai_automation.md) | Japanese | Agent and task design |
 | [docs/information-flow.md](docs/information-flow.md) | Japanese | Label design and current limits |

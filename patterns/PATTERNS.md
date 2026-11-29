@@ -96,6 +96,8 @@ app expense_flow
     note: String @pii
   policy
     labels pii, internal, secret
+    sink write(Expense) accepts pii, internal
+    sink write(approvals) accepts pii, internal
     sink notify(manager) accepts pii, internal
     sink emit(audit) accepts internal
     sink net(*) rejects secret
@@ -104,9 +106,13 @@ app expense_flow
     approver: manager
 ```
 
-パターンのマニフェストは `data_policy` で、読み込み元、要求する sink と許可ラベル、拒否ラベル、declassify を宣言する。アプリの `policy` とマージし、パターンが要求するラベルをアプリが許可していなければ `E-POLICY` で止まる。ラベル付きデータに `data_policy` のないパターンを適用した場合も `E-POLICY` になる（fail closed）。`auth` が `roles` を宣言しているときは、アプリの `policy` とパターンの `data_policy` にある `declassify` のロールがその集合に含まれるかも検査し、含まれなければ `E-POLICY` にする。custom ブロックは実装を信頼するため、`W-POLICY` の警告と `security.json` の `unresolved` に残る。
+パターンのマニフェストは `data_policy` で、読み込み元、要求する sink と許可ラベル、拒否ラベル、declassify を宣言する。アプリの `policy` とマージし、パターンが要求するラベルをアプリが許可していなければ `E-POLICY` で止まる。ラベル付きデータに `data_policy` のないパターンを適用した場合も `E-POLICY` になる（fail closed）。
 
-`build` は `security.json` を出力する。`labels`、パターンごとの `flows`、マージ後の `sinks`、`declassify`、検査に成功した `guarantees`、検査できていない `unresolved`、エラーの有無を示す `verified` を読める。`report.html` にもラベル、sink、declassify、未解決件数を表示する。
+`data_policy` を持つパターンは、`effects` に列挙した非 read の effect を、具体的な target を持つ `sinks` ルールで覆う必要がある。`rejects` だけでは coverage にならず、`net(*)` のようなワイルドカード sink も使えない（ワイルドカードは `rejects` にだけ書ける）。たとえば `write(approvals)` を実行するパターンが `write(...)` のルールを宣言していなければ、マニフェスト検証エラーになる。`read(...)` は入口であり sink ではないため、`sinks`/`rejects` には書けない。`sinks` の各ルールは `accepts` を必須にし、空リストを許可する。`rejects` は非空リストを必須にする。未知のトップレベルキー、`sinks` ルール内の未知キー、`declassify` の未知キーも拒否する。これにより、空の `data_policy` や綴り間違いが「検証済み」と誤って主張されるのを防ぐ。
+
+`auth` が `roles` を宣言しているときは、アプリの `policy` とパターンの `data_policy` にある `declassify` のロールがその集合に含まれるかも検査し、含まれなければ `E-POLICY` にする。custom ブロックは実装を信頼するため、`W-POLICY` の警告と `security.json` の `unresolved` に残る。
+
+`build` は `security.json` を出力する。`labels`、パターンごとの `flows`（運ぶラベルを含む）、マージ後の `sinks`、`declassify`、検査に成功した `guarantees`、検査できていない `unresolved`、エラーの有無を示す `verified` を読める。`sinks` はアプリの宣言そのものではなく、アプリ側の exact/wildcard を解決し、パターンが実際に使う sink についてはパターンの要求とアプリの許可の交差を記録する。`guarantees` は各フローが実際に運ぶラベルと、そのフローが使う sink の組だけを対象にし、アプリが受け入れるラベルを「流れない」と誤って保証しない。`automation.effects_slot` を持つ `ai_task` では、動的な `write` を flow に含め、読み取り専用の利用には write sink を要求しない。動的な `net`/`spend` は具体 target がないため、ラベル付きアプリでは `E-POLICY` で fail closed になる。`report.html` にもラベル、sink、declassify、未解決件数を表示する。
 
 ```bash
 python3 etsahc.py build examples/data_policy.etsah --out build/data_policy
