@@ -1,6 +1,6 @@
 # Changelog
 
-This project follows [Keep a Changelog](https://keepachangelog.com/). It has not been tagged. The owner may tag the prototype as `v0.1.0`. That tag is listed as an owner decision in [docs/launch-checklist.md](docs/launch-checklist.md) and has not been created.
+This project follows [Keep a Changelog](https://keepachangelog.com/). Git tags `v0.1.0` through `v0.6.0` exist, and each has a GitHub Release. The entries below remain under [Unreleased] and are not split by tag.
 
 ## [Unreleased]
 
