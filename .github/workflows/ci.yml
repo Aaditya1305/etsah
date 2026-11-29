@@ -8,12 +8,16 @@ on:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13"]
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python-version }}
 
       - name: Unit tests
         run: python3 -m unittest discover -s tests -v
@@ -81,6 +85,7 @@ jobs:
         with:
           glob: examples/ai_tasks.etsah
           scope: all
+          python-version: ${{ matrix.python-version }}
 
       - name: Valid contract reported no errors
         run: |
@@ -97,6 +102,7 @@ jobs:
         with:
           glob: examples/ai_tasks_broken.etsah
           scope: all
+          python-version: ${{ matrix.python-version }}
 
       - name: Broken contract failed with E-POLICY
         run: |

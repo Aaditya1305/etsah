@@ -37,7 +37,7 @@ python3 etsahc.py bench
 python3 growth_report.py
 ```
 
-CI runs these commands. A green local run is usually a green CI run. Python 3.12, standard library only.
+CI runs these commands on Python 3.12 and 3.13. A green local run is usually a green CI run. Standard library only.
 
 `tests/` is not a package, so `python3 -m unittest tests.test_checker.TestCli` fails to import `support`. One class:
 

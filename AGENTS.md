@@ -20,7 +20,8 @@ The language is Etsah. For one minor version, `prout`, `proutc`, and `prout-mcp`
 
 Python 3.12, standard library only. `pyproject.toml` lists no
 third-party dependencies. Nothing is published to PyPI. CI is the
-`verify` job in `.github/workflows/ci.yml` and uses Python 3.12.
+`verify` job in `.github/workflows/ci.yml` and uses a matrix of Python
+3.12 and 3.13.
 That job also creates a virtualenv outside the checkout, runs
 `pip install .`, and smoke-tests `etsah`, `etsahc`, `etsah-mcp`,
 `prout`, `proutc`, and `prout-mcp` from that install. The legacy
