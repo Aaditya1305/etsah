@@ -546,6 +546,24 @@ class TestMoney(unittest.TestCase):
 
 
 class TestCli(unittest.TestCase):
+    def test_check_help_names_the_default_host_and_exit_codes(self) -> None:
+        proc = subprocess.run(
+            [sys.executable, str(ROOT / "etsah.py"), "check", "--help"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        text = proc.stdout
+        self.assertIn("Exit 0", text)
+        self.assertIn("Exit 1", text)
+        self.assertIn("Exit 2", text)
+        self.assertIn("stripe", text)
+        self.assertIn("Repeat the flag for each host", text)
+        self.assertIn("A comma is not a separator", text)
+        self.assertIn("even when --allow-net names it too", text)
+        self.assertIn("JSON", text)
+
     def _run(self, source: str, *args: str, dedent: bool = True) -> subprocess.CompletedProcess[str]:
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "sample.etsah"

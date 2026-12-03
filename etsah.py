@@ -3401,11 +3401,41 @@ def ast_hash(p: Program) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser(prog="etsah")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    c = sub.add_parser("check", help="parse and check an Etsah file")
-    c.add_argument("file")
-    c.add_argument("--allow-net", action="append", default=None)
-    c.add_argument("--deny-net", action="append", default=None)
-    c.add_argument("--json", action="store_true")
+    c = sub.add_parser(
+        "check",
+        help="parse and check an Etsah file",
+        description=(
+            "Read one contract and report whether it is allowed to run. "
+            "Exit 0 when there is no error, including when the only findings are warnings. "
+            "Exit 1 when there is an error. Exit 2 when the file cannot be read or parsed."
+        ),
+    )
+    c.add_argument("file", help="path to the .etsah file")
+    c.add_argument(
+        "--allow-net",
+        action="append",
+        default=None,
+        metavar="HOST",
+        help=(
+            "host the contract may call. Repeat the flag for each host. "
+            "Replaces the default host, which is stripe. A comma is not a separator"
+        ),
+    )
+    c.add_argument(
+        "--deny-net",
+        action="append",
+        default=None,
+        metavar="HOST",
+        help=(
+            "host to reject even when --allow-net names it too. "
+            "Repeat the flag for each host. A comma is not a separator"
+        ),
+    )
+    c.add_argument(
+        "--json",
+        action="store_true",
+        help="print one JSON object with hash, diagnostics, and manifest instead of the text report",
+    )
     a = sub.add_parser("ast", help="print the canonical AST")
     a.add_argument("file")
     imported = sub.add_parser("import", help="convert a tool list into Etsah op declarations")
