@@ -946,7 +946,7 @@ app expense_flow
 
 ```json
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "ast_hash": "bae8501e8b3f",
   "labels": ["internal", "pii", "secret"],
   "flows": [
