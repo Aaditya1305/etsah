@@ -2,7 +2,7 @@
 
 この文書は、リポジトリを世界向けに出しやすくしたあとに、**オーナーが自分で決めて実行するもの**の一覧です。この Pull Request では、設定変更、リリース、Issue 作成、PyPI への公開、告知の投稿はしていません。
 
-> 更新: 2026-11-29（Asia/Tokyo）。`main` の `9a690e3` を確認しました。この更新は事実確認だけで、GitHub Pages、PyPI、タグ、GitHub Release、Issue、リポジトリ設定は変更していません。
+> 更新: 2026-12-06（Asia/Tokyo）。`main` の `24c2d58` を確認しました。この更新は事実確認だけで、GitHub Pages、PyPI、タグ、GitHub Release、Issue、リポジトリ設定は変更していません。
 
 英語 README の先頭は、次の一文です。
 
@@ -14,7 +14,7 @@
 
 ## 1. 英語のリポジトリ説明と topics
 
-現状の説明は日本語です。topics はすでに `agents`, `ai`, `code-generation`, `dsl`, `patterns`, `programming-language` が付いています。変更はしていません。
+現状の説明は、下の提案と同じ英語です。topics は `agents`, `ai`, `code-generation`, `dsl`, `patterns`, `programming-language` です。この確認では変えていません。
 
 提案する説明（About）:
 
