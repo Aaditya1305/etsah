@@ -1128,7 +1128,18 @@
       ],
       "requires_patterns": [
         "timesheet"
-      ]
+      ],
+      "data_policy": {
+        "labels": [
+          "internal",
+          "pii"
+        ],
+        "sinks": [
+          "emit(audit)",
+          "write(invoices)",
+          "write(payroll)"
+        ]
+      }
     },
     {
       "name": "survey",
