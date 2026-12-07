@@ -1096,9 +1096,62 @@ class TestSecurityJson(unittest.TestCase):
 
     def test_existing_manifest_policies_are_valid(self) -> None:
         registry = load_registry(DEFAULT_REGISTRY)
-        for name in ("crud", "approval", "approval_gate", "notify", "ai_task", "auth"):
+        for name in ("crud", "approval", "approval_gate", "notify", "ai_task", "auth", "refund"):
             self.assertIsNotNone(registry[name].data_policy, name)
             self.assertEqual(validate_manifest(registry[name]), [], name)
+
+    def test_refund_policy_keeps_pii_out_of_payment_and_audit(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "out"
+            code = _quiet(
+                etsahc.cmd_build,
+                argparse.Namespace(
+                    file=str(PATTERNS / "examples" / "refund_policy.etsah"),
+                    registry=str(DEFAULT_REGISTRY),
+                    out=str(out),
+                ),
+            )
+            self.assertEqual(code, 0)
+            security = json.loads((out / "security.json").read_text(encoding="utf-8"))
+            self.assertTrue(security["complete"])
+            self.assertEqual(
+                security["flows"][0]["sinks"],
+                ["write(payments)", "net(stripe)", "emit(audit)"],
+            )
+            self.assertEqual(security["sinks"]["net(stripe)"]["accepts"], ["internal"])
+            self.assertIn("no pii to net(stripe)", security["guarantees"])
+            self.assertIn("no pii to emit(audit)", security["guarantees"])
+
+    def test_refund_policy_requires_internal_at_the_payment_sink(self) -> None:
+        app = parse_app(
+            snippet(
+                """
+                app refund_flow
+                  stack nextjs, postgres, stripe
+                  entity Customer
+                    id: Id
+                    email: Email @pii
+                  entity Order
+                    id: Id
+                    customer: Customer
+                    total: Money @internal
+                    status: String
+                  policy
+                    labels pii, internal
+                    sink write(payments) accepts pii, internal
+                    sink net(stripe) accepts pii
+                    sink emit(audit) accepts internal
+                  pattern refund Orders
+                    entity: Order
+                    payment: stripe
+                """
+            )
+        )
+        errors = [d for d in validate(app, load_registry(DEFAULT_REGISTRY)) if d.severity == "error"]
+        self.assertTrue(
+            any("requires ['internal'] at net(stripe)" in error.message for error in errors),
+            errors,
+        )
 
 
 if __name__ == "__main__":

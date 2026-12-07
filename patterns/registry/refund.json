@@ -11,12 +11,24 @@
   },
   "requires_fields": {"total": "Money", "status": "String"},
   "effects": ["write(payments)", "net(payment)", "emit(audit)"],
+  "data_policy": {
+    "labels": ["pii", "internal"],
+    "sources": {
+      "entity": ["pii", "internal"]
+    },
+    "sinks": {
+      "write(payments)": {"accepts": ["pii", "internal"]},
+      "net(payment)": {"accepts": ["internal"]},
+      "emit(audit)": {"accepts": ["internal"]}
+    },
+    "rejects": {}
+  },
   "artifacts": [
     {"path": "api/refunds/route.ts", "kind": "API", "lines": 75, "desc": "返金の作成と一覧"},
     {"path": "app/(admin)/{plural}/[id]/refund-button.tsx", "kind": "UI", "lines": 45, "desc": "返金ボタンと確認ダイアログ"},
     {"path": "lib/refunds.ts", "kind": "TS", "lines": 60, "desc": "返金ポリシー、上限、監査ログ"},
     {"path": "tests/refunds.test.ts", "kind": "TEST", "lines": 70, "desc": "返金の契約テスト"}
   ],
-  "examples": ["examples/shop.etsah"],
+  "examples": ["examples/shop.etsah", "examples/refund_policy.etsah"],
   "provenance": {"author": "橋元 龍二", "date": "2026-11-22"}
 }

@@ -979,9 +979,21 @@
         "emit(audit)"
       ],
       "examples": [
-        "examples/shop.etsah"
+        "examples/shop.etsah",
+        "examples/refund_policy.etsah"
       ],
-      "path": "registry/refund.json"
+      "path": "registry/refund.json",
+      "data_policy": {
+        "labels": [
+          "internal",
+          "pii"
+        ],
+        "sinks": [
+          "emit(audit)",
+          "net(payment)",
+          "write(payments)"
+        ]
+      }
     },
     {
       "name": "scene",
