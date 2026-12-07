@@ -127,6 +127,8 @@ cat build/data_policy/security.json
 
 `staffing_billing` も `data_policy` を持つ。請求書と勤怠の `pii` と `internal` は `write(invoices)` と `write(payroll)` に保存できるが、`emit(audit)` は `internal` だけを受け付ける。`examples/staffing_billing_policy.etsah` をビルドすると `no pii to emit(audit)` が `security.json` の `guarantees` に入る。
 
+`assignment` も `data_policy` を持つ。案件の `pii` と `internal` は `write(Ticket)` に保存できるが、`emit(audit)` は `internal` だけを受け付ける。`examples/assignment_policy.etsah` をビルドすると `no pii to emit(audit)` が `security.json` の `guarantees` に入る。
+
 ## 展開の例
 
 `crud Orders` は次を生成する。

@@ -360,7 +360,17 @@
         "examples/repair_desk.etsah",
         "examples/support_desk.etsah"
       ],
-      "path": "registry/assignment.json"
+      "path": "registry/assignment.json",
+      "data_policy": {
+        "labels": [
+          "internal",
+          "pii"
+        ],
+        "sinks": [
+          "emit(audit)",
+          "write(entity)"
+        ]
+      }
     },
     {
       "name": "auth",
