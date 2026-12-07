@@ -272,11 +272,17 @@ def parse_custom(lines: list[Line], i: int) -> tuple[CustomBlock, int]:
 
 _SINK_EFFECT = re.compile(r"(read|write|net|spend|emit|notify)\(([A-Za-z0-9_.*-]+)\)")
 _POLICY_SINK_EFFECT = re.compile(r"(write|net|spend|emit|notify)\(([A-Za-z0-9_.*-]+)\)")
-# A resolved pattern sink must name one concrete target. `*` is a wildcard,
-# and anything outside this grammar can still inherit an app `kind(*)` rule.
-_CONCRETE_SINK_EFFECT = re.compile(
-    r"(write|net|spend|emit|notify)\([A-Za-z_][A-Za-z0-9_.-]*\)"
-)
+
+
+def _concrete_sink(effect: str) -> bool:
+    """A policy sink with one target and no `*`.
+
+    The target grammar is `_POLICY_SINK_EFFECT`, which allows a leading digit
+    (`net(123.example)`). A wildcard, an embedded `*`, or a target outside
+    that grammar is not concrete.
+    """
+    match = _POLICY_SINK_EFFECT.fullmatch(effect)
+    return bool(match and "*" not in match.group(2))
 
 
 def _label_list(raw: str, line: int) -> list[str]:
@@ -1037,6 +1043,21 @@ def check_pattern_policy(
                 err(
                     "E-ENTITY",
                     f"{owner.name} needs field {raw!r} for {pattern.name} slot {slot_name}",
+                    pattern.line,
+                )
+        if spec.get("carries") is True and kind == "string":
+            value = slot_value(raw)
+            if entity is None:
+                err(
+                    "E-ENTITY",
+                    f"pattern {pattern.name} slot {slot_name} carries {value!r}, "
+                    "but no entity is resolved",
+                    pattern.line,
+                )
+            elif value not in entity.fields:
+                err(
+                    "E-ENTITY",
+                    f"{entity.name} needs field {value!r} for {pattern.name} slot {slot_name}",
                     pattern.line,
                 )
     for slot_name, spec in manifest.slots.items():
@@ -1879,21 +1900,31 @@ def analyze_security(app: App, registry: dict[str, PatternManifest]) -> Security
 
         pattern_rejects: dict[str, set[str]] = {}
         carried_fields: list[tuple[str, str, set[str]]] = []
-        if entity is not None:
-            for slot_name, spec in manifest.slots.items():
-                # Only slots marked carries name payload. A string slot whose
-                # value happens to match a field (refund max, a provider name)
-                # is configuration, not data sent to every sink.
-                if not isinstance(spec, dict) or spec.get("carries") is not True:
-                    continue
-                if spec.get("type") != "string":
-                    continue
-                if slot_name not in use.slots:
-                    continue
-                value = slot_value(use.slots[slot_name])
-                if value not in entity.fields:
-                    continue
-                carried_fields.append((slot_name, value, _source_labels(app, entity.name, value)))
+        for slot_name, spec in manifest.slots.items():
+            # Only slots marked carries name payload. A string slot whose
+            # value happens to match a field (refund max, a provider name)
+            # is configuration, not data sent to every sink. An omitted
+            # optional slot is not a payload reference.
+            if not isinstance(spec, dict) or spec.get("carries") is not True:
+                continue
+            if spec.get("type") != "string" or slot_name not in use.slots:
+                continue
+            value = slot_value(use.slots[slot_name])
+            if entity is None or value not in entity.fields:
+                problem(
+                    "E-ENTITY",
+                    f"pattern {use.name} slot {slot_name} carries {value!r}, "
+                    "but that field is not on the resolved entity",
+                    use.line,
+                )
+                continue
+            carried = _source_labels(app, entity.name, value)
+            carried_fields.append((slot_name, value, carried))
+            whole = f"read({entity.name})"
+            field_source = f"read({entity.name}.{value})"
+            if whole not in flow["sources"] and field_source not in flow["sources"]:
+                flow["sources"].append(field_source)
+            flow["labels"] = sorted(set(flow["labels"]) | carried)
 
         for effect, labels in (policy.get("rejects", {}) or {}).items():
             resolved = _resolve_effect(effect, use)
@@ -1901,7 +1932,7 @@ def analyze_security(app: App, registry: dict[str, PatternManifest]) -> Security
 
         for effect, rule in (policy.get("sinks", {}) or {}).items():
             resolved = _resolve_effect(effect, use)
-            if not _CONCRETE_SINK_EFFECT.fullmatch(resolved):
+            if not _concrete_sink(resolved):
                 problem(
                     "E-POLICY",
                     f"pattern {use.name} sink {resolved} does not name a concrete target",
@@ -2023,8 +2054,7 @@ def analyze_security(app: App, registry: dict[str, PatternManifest]) -> Security
             effect
             for effect in report.sinks
             if effect.startswith(f"{kind}(")
-            and not effect.endswith("(*)")
-            and _CONCRETE_SINK_EFFECT.fullmatch(effect)
+            and _concrete_sink(effect)
         ]
         exception_labels: set[str] = set()
         for effect in concrete:
@@ -2053,7 +2083,10 @@ def analyze_security(app: App, registry: dict[str, PatternManifest]) -> Security
         for effect in concrete:
             app_accepts, app_rejects = _app_sink_rule(app, effect)
             permitted = (labels & app_accepts) - app_rejects
-            apply = (labels - overridden) - permitted
+            # The wildcard's own allow list does not permit the label here.
+            # Dropping it would hide a concrete block whenever the wildcard
+            # accepts a label this destination does not.
+            apply = labels - permitted
             if not apply:
                 continue
             rule = report.sinks[effect]

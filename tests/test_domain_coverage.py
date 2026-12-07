@@ -78,11 +78,19 @@ class TestDomainCoverage(unittest.TestCase):
                 if not example.is_file():
                     missing.append(name)
                     continue
-                text = example.read_text(encoding="utf-8")
-                if f"pattern {name}" not in text or not re.search(r"@(pii|internal|secret)\b", text):
-                    missing.append(f"{name} example is not a labeled policy")
+                app = parse_app(example.read_text(encoding="utf-8"))
+                if not any(use.name == name for use in app.patterns):
+                    missing.append(f"{name} example does not apply {name}")
                     continue
-                app = parse_app(text)
+                declared = {
+                    label
+                    for entity in app.entities
+                    for labels in entity.field_labels.values()
+                    for label in labels
+                }
+                if not declared & {"pii", "internal", "secret"}:
+                    missing.append(f"{name} example declares no label")
+                    continue
                 errors = [d for d in validate(app, registry) if d.severity == "error"]
                 if errors:
                     missing.append(f"{name}: {errors[0].message}")

@@ -2141,6 +2141,173 @@ class TestSecurityJson(unittest.TestCase):
         self.assertFalse(any("carries" in error.message for error in errors), errors)
         self.assertEqual(errors, [])
 
+    def test_digit_leading_sink_is_concrete(self) -> None:
+        manifest = _manifest(
+            "ping",
+            slots={
+                "entity": {"type": "entity", "required": True},
+                "channel": {"type": "string", "required": True},
+            },
+            effects=["net(channel)"],
+            data_policy={
+                "labels": ["secret", "internal"],
+                "sources": {"entity": ["internal"]},
+                "sinks": {"net(channel)": {"accepts": ["internal"]}},
+                "rejects": {"net(*)": ["secret"]},
+            },
+        )
+        registry = dict(load_registry(DEFAULT_REGISTRY))
+        registry["ping"] = manifest
+        app = parse_app(
+            snippet(
+                """
+                app demo
+                  stack nextjs
+                  entity User
+                    id: Id
+                    token: String @secret
+                    note: String @internal
+                  policy
+                    labels secret, internal
+                    sink net(*) accepts internal
+                    sink net(123.example) accepts internal, secret
+                  pattern ping User
+                    entity: User
+                    channel: 123.example
+                """
+            )
+        )
+        errors = [d for d in validate(app, registry) if d.severity == "error"]
+        self.assertEqual(errors, [])
+        security = analyze_security(app, registry)
+        self.assertNotIn("secret", security.sinks["net(123.example)"]["rejects"])
+        self.assertFalse(
+            any("accepts and rejects" in item.message for item in security.problems),
+            security.problems,
+        )
+        self.assertTrue(
+            any("net(123.example)" in item and "secret" in item for item in security.unresolved),
+            security.unresolved,
+        )
+
+    def test_wildcard_accept_does_not_hide_a_concrete_block(self) -> None:
+        manifest = _manifest(
+            "ping",
+            slots={
+                "entity": {"type": "entity", "required": True},
+                "channel": {"type": "string", "required": True},
+            },
+            effects=["net(channel)"],
+            data_policy={
+                "labels": ["secret", "internal"],
+                "sources": {"entity": ["internal"]},
+                "sinks": {"net(channel)": {"accepts": ["internal"]}},
+                "rejects": {"net(*)": ["secret"]},
+            },
+        )
+        registry = dict(load_registry(DEFAULT_REGISTRY))
+        registry["ping"] = manifest
+        app = parse_app(
+            snippet(
+                """
+                app demo
+                  stack nextjs
+                  entity User
+                    id: Id
+                    token: String @secret
+                    note: String @internal
+                  policy
+                    labels secret, internal
+                    sink net(*) accepts internal, secret
+                    sink net(slack) accepts internal
+                  pattern ping User
+                    entity: User
+                    channel: slack
+                """
+            )
+        )
+        errors = [d for d in validate(app, registry) if d.severity == "error"]
+        self.assertEqual(errors, [])
+        security = analyze_security(app, registry)
+        self.assertIn("secret", security.sinks["net(slack)"]["rejects"])
+        self.assertNotIn("secret", security.sinks["net(*)"]["rejects"])
+        self.assertIn("no secret to net(slack)", security.guarantees)
+        self.assertNotIn("no secret to net(*)", security.guarantees)
+        self.assertTrue(
+            any("net(*)" in item and "secret" in item for item in security.unresolved),
+            security.unresolved,
+        )
+
+    def test_carried_slot_must_name_a_field(self) -> None:
+        app = parse_app(
+            snippet(
+                """
+                app assignment_flow
+                  stack nextjs
+                  entity Ticket
+                    id: Id
+                    owner_id: Id @pii
+                    subject: String @internal
+                  policy
+                    labels pii, internal
+                    sink write(Ticket) accepts pii, internal
+                    sink emit(audit) accepts internal
+                  pattern assignment Ticket
+                    entity: Ticket
+                    assignee: owner_typo
+                """
+            )
+        )
+        registry = load_registry(DEFAULT_REGISTRY)
+        errors = [d for d in validate(app, registry) if d.severity == "error"]
+        self.assertTrue(
+            any("owner_typo" in error.message and "assignee" in error.message for error in errors),
+            errors,
+        )
+        security = analyze_security(app, registry)
+        verified = not any(item.severity == "error" for item in security.problems)
+        complete = bool(security.checked and verified and not security.unresolved)
+        self.assertFalse(complete)
+
+    def test_carried_field_label_enters_the_flow(self) -> None:
+        manifest = _manifest(
+            "ping",
+            slots={"note": {"type": "string", "required": True, "carries": True}},
+            effects=["emit(audit)"],
+            data_policy={
+                "labels": ["pii", "secret"],
+                "sources": {"entity.email": ["pii"]},
+                "sinks": {"emit(audit)": {"accepts": ["pii", "secret"]}},
+            },
+        )
+        registry = dict(load_registry(DEFAULT_REGISTRY))
+        registry["ping"] = manifest
+        app = parse_app(
+            snippet(
+                """
+                app demo
+                  stack nextjs
+                  entity Ticket
+                    id: Id
+                    email: Email @pii
+                    note: String @secret
+                  policy
+                    labels pii, secret
+                    sink emit(audit) accepts pii, secret
+                  pattern ping Ticket
+                    note: note
+                """
+            )
+        )
+        registry_errors = [d for d in validate(app, registry) if d.severity == "error"]
+        self.assertEqual(registry_errors, [])
+        security = analyze_security(app, registry)
+        flow = security.flows[0]
+        self.assertIn("read(Ticket.email)", flow["sources"])
+        self.assertIn("read(Ticket.note)", flow["sources"])
+        self.assertIn("secret", flow["labels"])
+        self.assertIn("secret", security.sinks["emit(audit)"]["accepts"])
+
     def test_carries_must_be_true_on_a_string_slot(self) -> None:
         manifest = _manifest(
             "demo",
