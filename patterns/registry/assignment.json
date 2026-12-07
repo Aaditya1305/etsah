@@ -24,6 +24,17 @@
     "write(entity)",
     "emit(audit)"
   ],
+  "data_policy": {
+    "labels": ["pii", "internal"],
+    "sources": {
+      "entity": ["pii", "internal"]
+    },
+    "sinks": {
+      "write(entity)": {"accepts": ["pii", "internal"]},
+      "emit(audit)": {"accepts": ["internal"]}
+    },
+    "rejects": {}
+  },
   "artifacts": [
     {
       "path": "lib/{plural}/assignment.ts",

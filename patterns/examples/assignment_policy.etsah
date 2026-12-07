@@ -1,0 +1,25 @@
+# 担当割当（情報フロー）: 依頼者の PII は案件に保存できるが、監査ログには internal だけを流す。
+app assignment_flow
+  stack nextjs, postgres
+  freedom guided
+
+  entity Customer
+    id: Id
+    name: String @pii
+    email: Email @pii
+
+  entity Ticket
+    id: Id
+    requester: Customer
+    subject: String @pii
+    owner_id: Id @internal
+    status: String
+
+  policy
+    labels pii, internal
+    sink write(Ticket) accepts pii, internal
+    sink emit(audit) accepts internal
+
+  pattern assignment Ticket
+    entity: Ticket
+    assignee: owner_id
