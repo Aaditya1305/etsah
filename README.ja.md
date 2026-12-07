@@ -1,6 +1,6 @@
 [English](README.md)
 
-英語版は [README.md](README.md) です。エージェントの効果と承認、MCP、ブラウザの playground を先頭に置いています。以下は日本語の README です。
+英語版は [README.md](README.md) です。貢献の手順は [CONTRIBUTING.md](CONTRIBUTING.md) です。エージェントの効果と承認、MCP、ブラウザの playground を先頭に置いています。以下は日本語の README です。
 
 # Etsah
 
@@ -33,7 +33,7 @@ AIが開発するなら、人間が作った言語の制約から自由になれ
 
 ## 動かす
 
-Python 3.12 と標準ライブラリで動きます。追加の実行時パッケージはありません。PyPI には公開していないので、クローンをインストールします。
+Python 3.12 または 3.13 と標準ライブラリで動きます。CI の verify もこの二つです。追加の実行時パッケージはありません。PyPI には公開していないので、クローンをインストールします。GitHub Pages はこのリポジトリでは有効にしていません。
 
 ```bash
 git clone https://github.com/RyujiHashimoto/etsah.git
@@ -42,7 +42,7 @@ python3 -m venv .venv
 .venv/bin/python -m pip install .
 ```
 
-Debian と Ubuntu では、`python3 -m venv` に `python3.12-venv` パッケージが要ります。Windows ではプログラムの場所が `.venv\Scripts\python` と `.venv\Scripts\etsah`（同様に `etsahc` と `etsah-mcp`）です。
+Debian と Ubuntu では、`python3 -m venv` に対応する `python3.12-venv` または `python3.13-venv` パッケージが要ります。Windows ではプログラムの場所が `.venv\Scripts\python` と `.venv\Scripts\etsah`（同様に `etsahc` と `etsah-mcp`）です。
 
 インストールすると `etsah`、`etsahc`、`etsah-mcp` がその環境に入ります。Windows と書いてある箇所以外は、Linux と macOS のパスです。クローンのディレクトリで実行してください。初回のインストールは次の行で終わります。
 

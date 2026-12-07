@@ -11,7 +11,7 @@ labels: bug
 
 ## How to reproduce
 
-Python version:
+Python version (3.12 or 3.13):
 
 ```bash
 # command you ran, from a clone of this repo

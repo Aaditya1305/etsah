@@ -12,6 +12,20 @@ The contract spec's original is [SPEC.md](SPEC.md) (Japanese). [SPEC.en.md](SPEC
 
 `Date`, `Decimal`, `agent` / `task`, information-flow labels, the MCP server, and the browser playground are on `main`. Change the checker in a pull request that also updates `SPEC.md` and `SPEC.en.md`. Do not restyle `etsah.py` in a docs-only pull request.
 
+## A small pull request
+
+A small pull request is welcome: one help text, one test, or a docs sentence that is wrong. Do not refactor the checker in `etsah.py` for cleanliness. Do not add a package, publish to PyPI, push a tag, or open a GitHub Issue on behalf of the project unless the owner asked.
+
+Candidates that are not opened as issues yet are in [docs/contributor-issue-drafts.md](docs/contributor-issue-drafts.md). Open issues labeled `good first issue`, when any exist, are listed by GitHub: <https://github.com/RyujiHashimoto/etsah/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22>.
+
+Python 3.12 or 3.13 is enough. The tests use the standard library only.
+
+```bash
+python3 -m unittest discover -s tests
+```
+
+If you change `etsah.py`, `etsah_api.py`, or `etsah_import.py`, the file under `docs/playground/runtime/` with the same name must stay a byte-for-byte copy. Check with `cmp -s`. Do not edit the playground copy by hand and leave the original behind.
+
 ## Development
 
 ```bash
@@ -132,7 +146,10 @@ If a change alters the meaning of syntax, types, effects, or preconditions in `e
 
 手順、レビュー基準、版の上げ方は英語の本文が正です。
 
-- テストは `python3 -m unittest discover -s tests -v`。依存パッケージはありません。
+- 小さな Pull Request を歓迎します。ヘルプ一文、テスト一つ、誤りの訂正で足ります。
+- テストは `python3 -m unittest discover -s tests`。Python 3.12 または 3.13。依存パッケージはありません。
+- `etsah.py`、`etsah_api.py`、`etsah_import.py` を変えたら、`docs/playground/runtime/` の同名ファイルをバイト単位で同じにしてください。`cmp -s` で確認します。
+- まだ Issue になっていない候補は [docs/contributor-issue-drafts.md](docs/contributor-issue-drafts.md) です。開いている `good first issue` は GitHub のラベルで探します。
 - クラス一つは `PYTHONPATH=tests python3 -m unittest test_checker.TestCli`。`tests.` で始めると `support` が見つかりません。
 - 新しいパターンは `patterns/registry/<name>.json` を足し、`python3 etsahc.py index` で索引を更新して Pull Request にします。同じ形が二度以上出てから追加します。
 - AI が書いた Pull Request も、人間のレビューが必須です。

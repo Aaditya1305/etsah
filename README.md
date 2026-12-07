@@ -1,8 +1,12 @@
 # Etsah
 
-**Contracts for AI agents: declare effects and approvals, catch unsafe automations before they run.**
+Etsah is a contract language for AI agents. You declare effects and approval gates, and a separate checker accepts or rejects that contract before the agent runs.
 
-[日本語](README.ja.md) · [Spec (English)](SPEC.en.md) · [Spec (Japanese)](SPEC.md)
+[日本語](README.ja.md) · [Contributing](CONTRIBUTING.md) · [Spec (English)](SPEC.en.md) · [Spec (Japanese)](SPEC.md)
+
+The check fails on the contract, not on a live call. A task that sends mail with no human gate, or that names a host that is not allowlisted, is an error (`E-POLICY`) before anything is sent or called. The checker does not send mail, move money, or contact a host.
+
+**Contracts for AI agents: declare effects and approvals, catch unsafe automations before they run.**
 
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![ci](https://github.com/RyujiHashimoto/etsah/actions/workflows/ci.yml/badge.svg)](https://github.com/RyujiHashimoto/etsah/actions/workflows/ci.yml)
@@ -29,7 +33,7 @@ task draft_reply(ticket_id: Id) -> Bool
 
 ## Quickstart
 
-Python 3.12 and the standard library. No extra packages. The package is not on PyPI. Clone the repository and install that checkout.
+Python 3.12 or 3.13, and the standard library. No extra packages. Nothing from this repository is on PyPI. Clone it and install that checkout. GitHub Pages is not enabled for this repository.
 
 ```bash
 git clone https://github.com/RyujiHashimoto/etsah.git
@@ -38,7 +42,7 @@ python3 -m venv .venv
 .venv/bin/python -m pip install .
 ```
 
-On Debian and Ubuntu, `python3 -m venv` needs the `python3.12-venv` package. On Windows, the programs are `.venv\Scripts\python` and `.venv\Scripts\etsah` (and `.venv\Scripts\etsahc`, `.venv\Scripts\etsah-mcp`).
+On Debian and Ubuntu, `python3 -m venv` needs the matching `python3.12-venv` or `python3.13-venv` package. On Windows, the programs are `.venv\Scripts\python` and `.venv\Scripts\etsah` (and `.venv\Scripts\etsahc`, `.venv\Scripts\etsah-mcp`).
 
 The install provides `etsah`, `etsahc`, and `etsah-mcp`. Unless a block is labeled Windows, the commands below use the Linux and macOS paths. Run them from the clone. A fresh install ends with:
 
@@ -459,7 +463,7 @@ docs/playground/         browser checker (static, Pyodide)
 
 ## Contributing
 
-New patterns are JSON in `patterns/registry/`. Human review is required, including when an agent wrote the patch. See [CONTRIBUTING.md](CONTRIBUTING.md). Agents changing this repository should start with [AGENTS.md](AGENTS.md).
+New patterns are JSON in `patterns/registry/`. A small pull request is welcome. Human review is required, including when an agent wrote the patch. See [CONTRIBUTING.md](CONTRIBUTING.md). Tasks that are not opened as issues yet are listed in [docs/contributor-issue-drafts.md](docs/contributor-issue-drafts.md). Agents changing this repository should start with [AGENTS.md](AGENTS.md).
 
 ## License
 

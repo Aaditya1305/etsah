@@ -1,5 +1,7 @@
 <!-- 説明は英語で書いてください。日本語の説明も受け付けます。 -->
 
+Small pull requests are welcome. One help text, one test, or a docs correction is enough.
+
 ## Summary
 
 ## How to verify
@@ -17,6 +19,10 @@ python3 etsah.py check examples/refund_fixed.etsah
 - [ ] `SPEC.md` and `SPEC.en.md` updated in this pull request
 
 If this pull request changes checker meaning, update `SPEC.md` and `SPEC.en.md` here. Do not restyle `etsah.py` in a docs-only change.
+
+## Playground copies
+
+- [ ] `etsah.py`, `etsah_api.py`, and `etsah_import.py` are unchanged, or each changed file matches `docs/playground/runtime/` byte for byte (`cmp -s`)
 
 ## Patterns
 
