@@ -6,6 +6,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/). Git tags `
 
 ### Added
 
+- The `upload` pattern now declares `data_policy`: `pii` and `internal` can be written to storage and sent over the network, while `secret` is rejected at `net(storage)`. `patterns/examples/upload_policy.etsah` shows a labeled upload app; its `security.json` reports `no secret to net(storage)`.
 - The `assignment` pattern now declares `data_policy`: it reads `pii` and `internal` from the entity, writes both to the entity, and sends only `internal` to the audit log. `patterns/examples/assignment_policy.etsah` shows a labeled assignment app; its `security.json` reports `no pii to emit(audit)`.
 - The `staffing_billing` pattern now declares `data_policy`: it reads `pii` and `internal` from the invoice and the timesheet, writes both to `invoices` and `payroll`, and sends only `internal` to the audit log. `patterns/examples/staffing_billing_policy.etsah` shows a labeled billing app; its `security.json` reports `no pii to emit(audit)`.
 - The `timesheet` pattern now declares `data_policy`: it reads `pii` and `internal`, writes both to `timesheets`, sends both to the approver and the staff member, and sends only `internal` to the audit log. `patterns/examples/timesheet_policy.etsah` shows a labeled timesheet app; its `security.json` reports `no pii to emit(audit)`.

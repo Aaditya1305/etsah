@@ -8,6 +8,19 @@
     "field": {"type": "string", "required": true, "desc": "ファイルURLを保持するフィールド"}
   },
   "effects": ["write(storage)", "net(storage)"],
+  "data_policy": {
+    "labels": ["pii", "internal", "secret"],
+    "sources": {
+      "entity": ["pii", "internal"]
+    },
+    "sinks": {
+      "write(storage)": {"accepts": ["pii", "internal"]},
+      "net(storage)": {"accepts": ["pii", "internal"]}
+    },
+    "rejects": {
+      "net(storage)": ["secret"]
+    }
+  },
   "artifacts": [
     {"path": "api/uploads/route.ts", "kind": "API", "lines": 60, "desc": "署名付きURLの発行"},
     {"path": "components/upload.tsx", "kind": "UI", "lines": 50, "desc": "アップロードUI"},
