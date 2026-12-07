@@ -1,0 +1,35 @@
+# 36協定（情報フロー）: 勤怠の PII は承認者への通知まで。監査ログには internal だけを流す。
+app overtime_agreement_flow
+  stack nextjs, postgres
+  freedom guided
+
+  entity Staff
+    id: Id
+    name: String @pii
+    email: Email @pii
+
+  entity Timesheet
+    id: Id
+    staff: Staff
+    work_date: Date
+    hours: Duration @internal
+    overtime_hours: Duration @internal
+    holiday_hours: Duration @internal
+    status: String
+
+  entity OvertimeAgreement
+    id: Id
+    status: String
+
+  policy
+    labels pii, internal
+    sink notify(approver) accepts pii, internal
+    sink emit(audit) accepts internal
+
+  pattern overtime_agreement OvertimeAgreement
+    entity: OvertimeAgreement
+    timesheet: Timesheet
+    special_clause: none
+    warn_at_hours: 30
+    on_warning: notify
+    on_limit: reject

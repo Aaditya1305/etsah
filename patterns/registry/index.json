@@ -971,7 +971,17 @@
         "examples/staffing_desk.etsah",
         "examples/staffing_limits.etsah"
       ],
-      "path": "registry/overtime_agreement.json"
+      "path": "registry/overtime_agreement.json",
+      "data_policy": {
+        "labels": [
+          "internal",
+          "pii"
+        ],
+        "sinks": [
+          "emit(audit)",
+          "notify(approver)"
+        ]
+      }
     },
     {
       "name": "refund",
