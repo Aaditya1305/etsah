@@ -467,6 +467,38 @@ class GuardTests(unittest.TestCase):
         self.assertEqual(empty.returncode, 2)
         self.assertIn("upstream", empty.stderr)
 
+    def test_comma_in_guard_net_flags_exits_before_starting_upstream(self) -> None:
+        for flag in ("--allow-net", "--deny-net"):
+            with tempfile.TemporaryDirectory() as tmp:
+                marker = Path(tmp) / "upstream-started"
+                proc = subprocess.run(
+                    [
+                        sys.executable,
+                        str(ROOT / "etsah.py"),
+                        "guard",
+                        "--contract",
+                        str(AGENTS / "support_reply.etsah"),
+                        flag,
+                        "email,analytics",
+                        "--",
+                        sys.executable,
+                        "-c",
+                        f"open({str(marker)!r}, 'w').write('started')",
+                    ],
+                    cwd=ROOT,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                    timeout=10,
+                )
+                self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+                self.assertEqual(proc.stdout, "")
+                self.assertEqual(
+                    proc.stderr,
+                    f"[ERROR] {flag} takes one host. Repeat the flag for each host. A comma is not a separator.\n",
+                )
+                self.assertFalse(marker.exists())
+
     def test_module_guard_entry_point(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             log_path = Path(tmp) / "calls.jsonl"
