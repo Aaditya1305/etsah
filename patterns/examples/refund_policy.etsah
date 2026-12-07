@@ -1,0 +1,27 @@
+# 返金（情報フロー）: 注文の PII は保存するが、決済ネットワークには internal だけを送る。
+app refund_flow
+  stack nextjs, postgres, stripe
+  freedom guided
+
+  entity Customer
+    id: Id
+    email: Email @pii
+    name: String @pii
+
+  entity Order
+    id: Id
+    customer: Customer
+    total: Money @internal
+    status: String
+
+  policy
+    labels pii, internal
+    sink write(payments) accepts pii, internal
+    sink net(stripe) accepts internal
+    sink emit(audit) accepts internal
+
+  pattern refund Orders
+    entity: Order
+    payment: stripe
+    policy: admin_only
+    max: order.total

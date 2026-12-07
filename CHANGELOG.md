@@ -6,6 +6,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/). Git tags `
 
 ### Added
 
+- The `refund` pattern now declares `data_policy`: it reads `pii` and `internal`, writes both to `payments`, and sends only `internal` to the payment network and the audit log. `patterns/examples/refund_policy.etsah` shows a labeled refund app; its `security.json` reports `no pii to net(stripe)` and `no pii to emit(audit)`.
 - `etsah ast`, `etsah import`, and `etsah mcp` now describe their positional arguments and stdin behavior in `--help`. `etsahc build`, `find`, `add`, `index`, and `bench` describe their arguments, `--registry`, and `--out`.
 - `security.json` and the `manifest.json` security object now carry `complete`: true only when the build is verified, information flow was checked (labels declared), and nothing is unresolved. `schema_version` is now 2. The `build` summary line and `report.html` say plainly when a build is verified but not complete (`verified, N unresolved`). `tests/test_data_policy.py` covers no-labels, complete, warning-only, and error builds.
 
