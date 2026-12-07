@@ -1108,6 +1108,7 @@ class TestSecurityJson(unittest.TestCase):
             "timesheet",
             "staffing_billing",
             "assignment",
+            "upload",
         ):
             self.assertIsNotNone(registry[name].data_policy, name)
             self.assertEqual(validate_manifest(registry[name]), [], name)
@@ -1400,6 +1401,58 @@ class TestSecurityJson(unittest.TestCase):
         errors = [d for d in validate(app, load_registry(DEFAULT_REGISTRY)) if d.severity == "error"]
         self.assertTrue(
             any("requires ['internal'] at emit(audit)" in error.message for error in errors),
+            errors,
+        )
+
+    def test_upload_policy_keeps_secrets_out_of_storage(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "out"
+            code = _quiet(
+                etsahc.cmd_build,
+                argparse.Namespace(
+                    file=str(PATTERNS / "examples" / "upload_policy.etsah"),
+                    registry=str(DEFAULT_REGISTRY),
+                    out=str(out),
+                ),
+            )
+            self.assertEqual(code, 0)
+            security = json.loads((out / "security.json").read_text(encoding="utf-8"))
+            self.assertTrue(security["complete"])
+            self.assertEqual(
+                security["flows"][0]["sinks"],
+                ["write(storage)", "net(storage)"],
+            )
+            self.assertEqual(security["sinks"]["net(storage)"]["accepts"], ["internal", "pii"])
+            self.assertEqual(security["sinks"]["net(storage)"]["rejects"], ["secret"])
+            self.assertIn("no secret to net(storage)", security["guarantees"])
+
+    def test_upload_policy_requires_pii_at_the_storage_sink(self) -> None:
+        app = parse_app(
+            snippet(
+                """
+                app upload_flow
+                  stack nextjs, postgres, s3
+                  entity Staff
+                    id: Id
+                    name: String @pii
+                  entity Document
+                    id: Id
+                    owner: Staff
+                    filename: String @internal
+                    resume_url: String
+                  policy
+                    labels pii, internal
+                    sink write(storage) accepts pii, internal
+                    sink net(storage) accepts internal
+                  pattern upload Document
+                    entity: Document
+                    field: resume_url
+                """
+            )
+        )
+        errors = [d for d in validate(app, load_registry(DEFAULT_REGISTRY)) if d.severity == "error"]
+        self.assertTrue(
+            any("requires ['pii'] at net(storage)" in error.message for error in errors),
             errors,
         )
 

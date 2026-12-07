@@ -1286,7 +1286,18 @@
         "net(storage)"
       ],
       "examples": [],
-      "path": "registry/upload.json"
+      "path": "registry/upload.json",
+      "data_policy": {
+        "labels": [
+          "internal",
+          "pii",
+          "secret"
+        ],
+        "sinks": [
+          "net(storage)",
+          "write(storage)"
+        ]
+      }
     },
     {
       "name": "work_queue",

@@ -1,0 +1,24 @@
+# アップロード（情報フロー）: 書類の PII は保存・転送できるが、secret は外部ストレージに送らない。
+app upload_flow
+  stack nextjs, postgres, s3
+  freedom guided
+
+  entity Staff
+    id: Id
+    name: String @pii
+    email: Email @pii
+
+  entity Document
+    id: Id
+    owner: Staff
+    filename: String @internal
+    resume_url: String
+
+  policy
+    labels pii, internal
+    sink write(storage) accepts pii, internal
+    sink net(storage) accepts pii, internal
+
+  pattern upload Document
+    entity: Document
+    field: resume_url
