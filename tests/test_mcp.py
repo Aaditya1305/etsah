@@ -394,6 +394,16 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(tools["etsah_import_tools"]["inputSchema"]["required"], ["tools"])
         self.assertEqual(tools["etsah_explain"]["inputSchema"]["required"], ["code"])
         self.assertEqual(tools["etsah_check_plan"]["inputSchema"]["required"], ["source", "steps"])
+        host_item = {
+            "type": "string",
+            "pattern": "^[^,]*$",
+            "description": "One host per item. A comma is not a separator.",
+        }
+        for tool_name in ("etsah_check", "etsah_check_plan"):
+            properties = tools[tool_name]["inputSchema"]["properties"]
+            for key in ("allow_net", "deny_net"):
+                self.assertEqual(properties[key]["type"], "array", tool_name)
+                self.assertEqual(properties[key]["items"], host_item, f"{tool_name} {key}")
 
         checked = _tool_payload(
             self.rpc.request(

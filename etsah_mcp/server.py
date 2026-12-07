@@ -41,6 +41,18 @@ def _schema(properties: dict[str, Any], required: list[str]) -> dict[str, Any]:
     return {"type": "object", "properties": properties, "required": required}
 
 
+# One host per item. A comma is not a separator, matching the CLI and the runtime check.
+_ONE_HOST = {
+    "type": "string",
+    "pattern": "^[^,]*$",
+    "description": "One host per item. A comma is not a separator.",
+}
+
+
+def _host_list(description: str) -> dict[str, Any]:
+    return {"type": "array", "description": description, "items": dict(_ONE_HOST)}
+
+
 def _tool(name: str, description: str, schema: dict[str, Any], title: str) -> dict[str, Any]:
     return {
         "name": name,
@@ -58,16 +70,12 @@ TOOLS: list[dict[str, Any]] = [
         _schema(
             {
                 "source": {"type": "string", "description": "Etsah contract source."},
-                "allow_net": {
-                    "type": "array",
-                    "items": {"type": "string"},
-                    "description": "Hosts that may appear in net effects. Replaces the default list, which is stripe. An empty list keeps the default.",
-                },
-                "deny_net": {
-                    "type": "array",
-                    "items": {"type": "string"},
-                    "description": "Hosts that are denied even when they are on the allow list.",
-                },
+                "allow_net": _host_list(
+                    "Hosts that may appear in net effects. Replaces the default list, which is stripe. An empty list keeps the default."
+                ),
+                "deny_net": _host_list(
+                    "Hosts that are denied even when they are on the allow list."
+                ),
             },
             ["source"],
         ),
@@ -127,8 +135,12 @@ TOOLS: list[dict[str, Any]] = [
                         },
                     },
                 },
-                "allow_net": {"type": "array", "items": {"type": "string"}},
-                "deny_net": {"type": "array", "items": {"type": "string"}},
+                "allow_net": _host_list(
+                    "Hosts that may appear in net effects. Replaces the default list, which is stripe. An empty list keeps the default."
+                ),
+                "deny_net": _host_list(
+                    "Hosts that are denied even when they are on the allow list."
+                ),
             },
             ["source", "steps"],
         ),
