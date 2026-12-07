@@ -1110,6 +1110,7 @@ class TestSecurityJson(unittest.TestCase):
             "assignment",
             "upload",
             "dispatch_contract",
+            "overtime_agreement",
         ):
             self.assertIsNotNone(registry[name].data_policy, name)
             self.assertEqual(validate_manifest(registry[name]), [], name)
@@ -1516,6 +1517,68 @@ class TestSecurityJson(unittest.TestCase):
                     start_date: 2026-04-01
                     end_date: 2027-03-31
                     conflict_date: 2029-04-01
+                """
+            )
+        )
+        errors = [d for d in validate(app, load_registry(DEFAULT_REGISTRY)) if d.severity == "error"]
+        self.assertTrue(
+            any("requires ['internal'] at emit(audit)" in error.message for error in errors),
+            errors,
+        )
+
+    def test_overtime_agreement_policy_keeps_pii_out_of_audit(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "out"
+            code = _quiet(
+                etsahc.cmd_build,
+                argparse.Namespace(
+                    file=str(PATTERNS / "examples" / "overtime_agreement_policy.etsah"),
+                    registry=str(DEFAULT_REGISTRY),
+                    out=str(out),
+                ),
+            )
+            self.assertEqual(code, 0)
+            security = json.loads((out / "security.json").read_text(encoding="utf-8"))
+            self.assertTrue(security["complete"])
+            self.assertEqual(security["flows"][0]["sources"], ["read(Timesheet)"])
+            self.assertEqual(
+                security["flows"][0]["sinks"],
+                ["notify(approver)", "emit(audit)"],
+            )
+            self.assertEqual(security["sinks"]["emit(audit)"]["accepts"], ["internal"])
+            self.assertIn("no pii to emit(audit)", security["guarantees"])
+
+    def test_overtime_agreement_policy_requires_internal_at_the_audit_sink(self) -> None:
+        app = parse_app(
+            snippet(
+                """
+                app overtime_agreement_flow
+                  stack nextjs, postgres
+                  entity Staff
+                    id: Id
+                    name: String @pii
+                  entity Timesheet
+                    id: Id
+                    staff: Staff
+                    work_date: Date
+                    hours: Duration @internal
+                    overtime_hours: Duration @internal
+                    holiday_hours: Duration @internal
+                    status: String
+                  entity OvertimeAgreement
+                    id: Id
+                    status: String
+                  policy
+                    labels pii, internal
+                    sink notify(approver) accepts pii, internal
+                    sink emit(audit) accepts pii
+                  pattern overtime_agreement OvertimeAgreement
+                    entity: OvertimeAgreement
+                    timesheet: Timesheet
+                    special_clause: none
+                    warn_at_hours: 30
+                    on_warning: notify
+                    on_limit: reject
                 """
             )
         )

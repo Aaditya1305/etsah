@@ -6,6 +6,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/). Git tags `
 
 ### Added
 
+- The `overtime_agreement` pattern now declares `data_policy`: it reads `pii` and `internal` from the timesheet, notifies the approver with both, and sends only `internal` to the audit log. `patterns/examples/overtime_agreement_policy.etsah` shows a labeled agreement app; its `security.json` reports `no pii to emit(audit)`.
 - The `dispatch_contract` pattern now declares `data_policy`: it reads `pii` and `internal` from the contract, the staff member, and the client, writes both to `contracts`, and sends only `internal` to the audit log. `patterns/examples/dispatch_contract_policy.etsah` shows a labeled contract app; its `security.json` reports `no pii to emit(audit)`.
 - The `upload` pattern now declares `data_policy`: `pii` and `internal` can be written to storage and sent over the network, while `secret` is rejected at `net(storage)`. `patterns/examples/upload_policy.etsah` shows a labeled upload app; its `security.json` reports `no secret to net(storage)`.
 - The `assignment` pattern now declares `data_policy`: it reads `pii` and `internal` from the entity, writes both to the entity, and sends only `internal` to the audit log. `patterns/examples/assignment_policy.etsah` shows a labeled assignment app; its `security.json` reports `no pii to emit(audit)`.

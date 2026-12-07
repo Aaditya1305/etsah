@@ -82,6 +82,17 @@
   },
   "field_types": {},
   "effects": ["read(agreements)", "read(timesheets)", "notify(approver)", "emit(audit)"],
+  "data_policy": {
+    "labels": ["pii", "internal"],
+    "sources": {
+      "timesheet": ["pii", "internal"]
+    },
+    "sinks": {
+      "notify(approver)": {"accepts": ["pii", "internal"]},
+      "emit(audit)": {"accepts": ["internal"]}
+    },
+    "rejects": {}
+  },
   "artifacts": [
     {"path": "db/schema.sql#overtime_agreements", "kind": "SQL", "lines": 18, "desc": "36協定の上限と、警告・停止の動作"},
     {"path": "api/overtime-agreements/route.ts", "kind": "API", "lines": 55, "desc": "協定の登録。上限の静的検査はコンパイラ側"},
