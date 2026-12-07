@@ -131,6 +131,8 @@ cat build/data_policy/security.json
 
 `upload` も `data_policy` を持つ。書類の `pii` と `internal` は `write(storage)` と `net(storage)` に流せるが、`secret` は外部ストレージに送らない。`examples/upload_policy.etsah` をビルドすると `no secret to net(storage)` が `security.json` の `guarantees` に入る。
 
+`dispatch_contract` も `data_policy` を持つ。契約、スタッフ、派遣先の `pii` と `internal` は `write(contracts)` に保存できるが、`emit(audit)` は `internal` だけを受け付ける。`examples/dispatch_contract_policy.etsah` をビルドすると `no pii to emit(audit)` が `security.json` の `guarantees` に入る。
+
 ## 展開の例
 
 `crud Orders` は次を生成する。

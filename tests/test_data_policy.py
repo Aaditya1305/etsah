@@ -1109,6 +1109,7 @@ class TestSecurityJson(unittest.TestCase):
             "staffing_billing",
             "assignment",
             "upload",
+            "dispatch_contract",
         ):
             self.assertIsNotNone(registry[name].data_policy, name)
             self.assertEqual(validate_manifest(registry[name]), [], name)
@@ -1453,6 +1454,74 @@ class TestSecurityJson(unittest.TestCase):
         errors = [d for d in validate(app, load_registry(DEFAULT_REGISTRY)) if d.severity == "error"]
         self.assertTrue(
             any("requires ['pii'] at net(storage)" in error.message for error in errors),
+            errors,
+        )
+
+    def test_dispatch_contract_policy_keeps_pii_out_of_audit(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "out"
+            code = _quiet(
+                etsahc.cmd_build,
+                argparse.Namespace(
+                    file=str(PATTERNS / "examples" / "dispatch_contract_policy.etsah"),
+                    registry=str(DEFAULT_REGISTRY),
+                    out=str(out),
+                ),
+            )
+            self.assertEqual(code, 0)
+            security = json.loads((out / "security.json").read_text(encoding="utf-8"))
+            self.assertTrue(security["complete"])
+            self.assertEqual(
+                security["flows"][0]["sources"],
+                ["read(DispatchContract)", "read(Staff)", "read(Client)"],
+            )
+            self.assertEqual(
+                security["flows"][0]["sinks"],
+                ["write(contracts)", "emit(audit)"],
+            )
+            self.assertEqual(security["sinks"]["emit(audit)"]["accepts"], ["internal"])
+            self.assertIn("no pii to emit(audit)", security["guarantees"])
+
+    def test_dispatch_contract_policy_requires_internal_at_the_audit_sink(self) -> None:
+        app = parse_app(
+            snippet(
+                """
+                app dispatch_contract_flow
+                  stack nextjs, postgres
+                  entity Staff
+                    id: Id
+                    name: String @pii
+                  entity Client
+                    id: Id
+                    name: String @internal
+                    contact_email: Email @pii
+                  entity DispatchContract
+                    id: Id
+                    staff: Staff
+                    client: Client
+                    duties: String @internal
+                    workplace: String @internal
+                    start_date: Date
+                    end_date: Date
+                    conflict_date: Date
+                    status: String
+                  policy
+                    labels pii, internal
+                    sink write(contracts) accepts pii, internal
+                    sink emit(audit) accepts pii
+                  pattern dispatch_contract DispatchContract
+                    entity: DispatchContract
+                    staff: Staff
+                    client: Client
+                    start_date: 2026-04-01
+                    end_date: 2027-03-31
+                    conflict_date: 2029-04-01
+                """
+            )
+        )
+        errors = [d for d in validate(app, load_registry(DEFAULT_REGISTRY)) if d.severity == "error"]
+        self.assertTrue(
+            any("requires ['internal'] at emit(audit)" in error.message for error in errors),
             errors,
         )
 

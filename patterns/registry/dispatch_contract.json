@@ -111,6 +111,19 @@
     }
   ],
   "effects": ["read(contracts)", "write(contracts)", "emit(audit)"],
+  "data_policy": {
+    "labels": ["pii", "internal"],
+    "sources": {
+      "entity": ["pii", "internal"],
+      "staff": ["pii", "internal"],
+      "client": ["pii", "internal"]
+    },
+    "sinks": {
+      "write(contracts)": {"accepts": ["pii", "internal"]},
+      "emit(audit)": {"accepts": ["internal"]}
+    },
+    "rejects": {}
+  },
   "artifacts": [
     {"path": "db/schema.sql#dispatch_contracts", "kind": "SQL", "lines": 24, "desc": "個別契約、就業条件、抵触日"},
     {"path": "api/dispatch-contracts/route.ts", "kind": "API", "lines": 65, "desc": "契約の作成と一覧"},
