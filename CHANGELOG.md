@@ -13,6 +13,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/). Git tags `
 
 ### Fixed
 
+- Documentation no longer hard-codes the total test count. `AGENTS.md` and `docs/information-flow.md` point at CI as the source of truth, so adding a test no longer leaves the docs stale.
 - `etsah-mcp guard` (`python -m etsah_mcp guard`) rejects a comma in `--allow-net` or `--deny-net` with exit 2 before the upstream server starts, with the same message as `etsah guard`. The MCP tools `etsah_check` and `etsah_check_plan` reject a host string that contains a comma in `allow_net` or `deny_net`. Their input schemas say one host per item and constrain each item with `^[^,]*$`.
 - `etsah guard --allow-net` and `--deny-net` now reject a comma-separated value with exit 2 before the upstream server starts, matching `etsah check`. A host string that contains a comma is not a host; repeat the flag for each host.
 - CI now runs the `verify` job on Python 3.12 and 3.13 with `fail-fast: false`, and `pyproject.toml` lists a Python 3.13 classifier. The composite action receives the matrix version, so its internal `setup-python` step does not silently fall back to 3.12.
