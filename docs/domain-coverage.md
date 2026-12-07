@@ -1,0 +1,113 @@
+# 財務・法務のドメイン網羅
+
+Etsah は汎用の業務アプリを生成する言語ではなく、AIエージェントが実行前に守る契約を書く言語である。この文書は、財務・法務・コンプライアンスのどの業務を既存パターンで表現でき、どこがまだ不足しているかを整理する。法令、会計基準、税務の解釈を確定するものではない。実務では、社労士、会計士、税理士、弁護士の確認が必要である。
+
+## 現状
+
+- パターン数: 27
+- `data_policy` を持つパターン: 14（`ai_task`, `approval`, `approval_gate`, `assignment`, `auth`, `checkout`, `crud`, `dispatch_contract`, `notify`, `overtime_agreement`, `refund`, `staffing_billing`, `timesheet`, `upload`）
+- テスト: `python3 -m unittest discover -s tests`。件数は CI を正とする。
+- `security.json` は、ラベル、フロー、sink、declassify、guarantees、unresolved、verified、complete を持つ。
+
+### 状態の記号
+
+| 記号 | 意味 |
+|---|---|
+| 済 | 専用パターンがあり、`data_policy` とラベル付き例とテストがある |
+| 半 | 既存パターンの組み合わせ、または `data_policy` がまだ無い |
+| 未 | 専用パターンが無い、または契約層で表現できない |
+
+## 財務
+
+| 業務 | 既存パターン | 状態 | 現在の保証・不足 |
+|---|---|---|---|
+| 返金 | `refund` | 済 | `no pii to net(stripe)`、`no pii to emit(audit)`。返金上限と権限は契約層 |
+| 決済 | `checkout` | 済 | `no pii to net(stripe)`。Webhook と冪等性は未実装 |
+| 派遣請求・給与 | `staffing_billing` | 済 | 請求・給与に `pii`/`internal`、監査は `internal` のみ。単価逆転を検査 |
+| 勤怠 | `timesheet` | 済 | 承認者・本人への通知に `pii`/`internal`、監査は `internal` のみ |
+| 36協定 | `overtime_agreement` | 済 | 承認者通知に `pii`/`internal`、監査は `internal` のみ。法定値は設定値 |
+| 経費精算 | `approval` + `crud` | 半 | 申請・承認・差し戻しは表現できる。経費専用の `data_policy`、領収書、税区分、仕訳は未対応 |
+| 請求書払い | なし | 未 | 請求書の承認、支払実行、銀行 `net`、二重支払い防止、支払権限分離が未対応 |
+| 仕訳・元帳 | なし | 未 | 借方・貸方、勘定科目、期間締め、試算表、監査証跡が未対応 |
+| 税務申告 | なし | 未 | 税区分、申告書、税務当局への `net`、電子署名、保存期間が未対応 |
+| 予算・予実 | `dashboard` | 半 | 指標の表示のみ。予算残高の実行時カウンタは無い |
+| 債権債務・消込 | なし | 未 | 入金消込、未収金、貸倒、相手先照合が未対応 |
+| 経費監査・不正検知 | `ai_task` + `approval_gate` | 半 | 効果と承認は検査できる。異常検知モデルと証拠保全は未対応 |
+
+### 財務で先に足すもの
+
+1. `expense_claim` — 経費の申請、承認、監査。`write(expenses)` は `pii`/`internal`、`notify(approver)` は `pii`/`internal`、`emit(audit)` は `internal` のみ。
+2. `invoice_payment` — 請求書の承認と支払。`read(invoices)`、`write(payments)`、`net(bank)`、`emit(audit)`。`net(bank)` は `internal` のみ、`spend` は承認ゲート必須。
+3. `journal_entry` — 仕訳。借方・貸方の合計一致、期間締め、監査ログ。金額は整数の最小単位で扱う。
+
+## 法務・コンプライアンス
+
+| 業務 | 既存パターン | 状態 | 現在の保証・不足 |
+|---|---|---|---|
+| 派遣契約 | `dispatch_contract` | 済 | 契約・スタッフ・派遣先の `pii`/`internal` を保存、監査は `internal` のみ。抵触日は仕様定数と実行時検査 |
+| 36協定 | `overtime_agreement` | 済 | 上限、警告、硬停止。法定判断ではなく設定値の検査 |
+| 承認証跡 | `approval`, `approval_gate` | 済 | 承認なしの外部効果を `E-POLICY` で止める。署名付き承認は `etsah approve` |
+| 監査ログ | `emit(audit)` | 済 | `internal` のみを監査に流すパターンが多い。ログの改ざん防止、保存期間、WORM は未対応 |
+| アクセス制御 | `auth` | 済 | ロールと `declassify` の整合。職務分離（SoD）の一般検査は未対応 |
+| 契約レビュー | なし | 未 | 法務レビュー、版管理、承認、特約条項、抵触条件が未対応 |
+| NDA | なし | 未 | 締結、期限、開示範囲、秘密保持、失効が未対応 |
+| リーガルホールド | なし | 未 | 削除禁止、保存期間延長、対象者の特定、解除が未対応 |
+| 保存期間・削除 | `archive` | 半 | アーカイブの表現のみ。保持期間、削除、法的保留の優先が未対応 |
+| 同意管理 | なし | 未 | 同意の取得、目的、撤回、版管理が未対応 |
+| 開示請求（DSAR） | なし | 未 | 本人特定、収集、赤入れ、期限、本人への `net` が未対応 |
+| 電子証拠開示 | なし | 未 | 保全、収集、レビュー、提出、証拠連鎖が未対応 |
+| 知的財産・ライセンス | なし | 未 | ライセンス、再利用条件、帰属、輸出管理が未対応 |
+
+### 法務で先に足すもの
+
+1. `contract_review` — 契約の法務レビュー。`read(contracts)`、`write(reviews)`、`notify(legal)`、`emit(audit)`。レビュー本文は `privileged`、監査は `internal` のみ。
+2. `nda` — NDA の締結と期限。`read(ndas)`、`write(ndas)`、`emit(audit)`。開示範囲と期限をスロット化する。
+3. `legal_hold` — 対象レコードの削除禁止。`read(records)`、`write(holds)`、`emit(audit)`。`archive` より優先する。
+4. `data_subject_request` — 開示・削除請求。`read(subjects)`、`write(requests)`、`net(email)`、`emit(audit)`。本人への送信だけ `pii` を許可し、監査は `internal` のみ。
+
+## その他の業務パターン
+
+財務・法務の周辺で、監査証跡や証拠保全に関係するパターン。
+
+| パターン | 用途 | 状態 | 財務・法務との関係 |
+|---|---|---|---|
+| `activity_log` | 変更イベントの追記 | 半 | 監査証跡の材料。`data_policy` は未定義 |
+| `checklist` | 確認項目の完了管理 | 半 | コンプライアンス点検。`data_policy` は未定義 |
+| `comment_thread` | 案件ごとのコメント | 半 | 申し送り・照会。`data_policy` は未定義 |
+| `csv_export` | CSV 書き出し | 半 | 外部持ち出しの統制が未定義。読み取りのみで sink が無い |
+| `due_date` | 期限の表示 | 半 | 法務・財務の期限管理。`data_policy` は未定義 |
+| `labels` | 分類ラベルの付与 | 半 | 秘匿・保存区分の材料。`data_policy` は未定義 |
+| `matching` | スタッフと案件の候補照合 | 半 | 派遣の需給。`write(matches)` の `data_policy` は未定義 |
+| `scene` | 分岐教材・ゲームブック | 半 | 研修用。財務・法務の統制対象外 |
+| `search` | 横断検索 | 半 | 検索結果の権限漏れが課題。`data_policy` は未定義 |
+| `survey` | 評価・アンケート | 半 | 顧客の声。`write(responses)` の `data_policy` は未定義 |
+| `work_queue` | 未処理案件の一覧 | 半 | 法務・経理の滞留管理。`data_policy` は未定義 |
+
+## 横断統制
+
+財務・法務で共通して必要な統制は、パターン単体ではなく契約層と組み合わせて検査する。
+
+| 統制 | 現在 | 次に必要 |
+|---|---|---|
+| 人間の承認ゲート | `approval_gate` と `agent`/`task` の `E-POLICY` | 承認者の職務分離、代理承認、承認期限 |
+| 監査証跡 | `emit(audit)` と `audit: ast_hash` | 追記専用ストア、ハッシュ連鎖、保存期間、WORM |
+| 情報フロー | `@pii`、`@secret`、`sink accepts/rejects`、`declassify` | 目的制限、同意との連携、保持期間後の削除 |
+| 職務分離 | `auth.roles` と `declassify` のロール整合 | 申請者と承認者の同一人物禁止、支払実行と承認の分離 |
+| 金額の完全性 | `Money`、`Rate`、`spend` の上限 | 二重支払い防止、冪等キー、消込、端数処理 |
+| 法令・会計基準 | 法定値は設定値として受け取る | 専門家レビュー、版管理、根拠条文の記録 |
+| 保存・削除 | `archive` の表現 | 保存期間、リーガルホールド、削除証明、復元 |
+
+## 完了条件
+
+ある業務を「網羅した」と言うには、次を満たす。
+
+1. `patterns/registry/<name>.json` にスロット、効果、成果物、`data_policy` がある。
+2. ラベル付きの `patterns/examples/<name>_policy.etsah` があり、`etsahc build` が `complete: true` を出す。
+3. `security.json` に、その業務で守るべき `guarantees` が入る。
+4. `tests/test_data_policy.py` に正例と fail-closed のテストがある。
+5. 法定値・会計基準・税務判断を言語に埋め込まず、設定値または専門家の確認事項として扱う。
+6. 実行時統制（承認、予算、冪等性、監査ストア）は、契約層の検査と区別して説明する。
+
+## 注意
+
+この文書は実装の現在地を示すもので、法的助言ではない。財務・法務の実務に使う前に、対象国の法令、会計基準、税務、労働法、個人情報保護法、契約法について、有資格の専門家の確認が必要である。
