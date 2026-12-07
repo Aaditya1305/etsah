@@ -54,6 +54,19 @@
   "requires_patterns": ["timesheet"],
   "requires_reason": "client approval of attendance is missing",
   "effects": ["read(timesheets)", "write(invoices)", "write(payroll)", "emit(audit)"],
+  "data_policy": {
+    "labels": ["pii", "internal"],
+    "sources": {
+      "entity": ["pii", "internal"],
+      "timesheet": ["pii", "internal"]
+    },
+    "sinks": {
+      "write(invoices)": {"accepts": ["pii", "internal"]},
+      "write(payroll)": {"accepts": ["pii", "internal"]},
+      "emit(audit)": {"accepts": ["internal"]}
+    },
+    "rejects": {}
+  },
   "artifacts": [
     {"path": "db/schema.sql#invoices", "kind": "SQL", "lines": 16, "desc": "派遣先への請求"},
     {"path": "db/schema.sql#payroll", "kind": "SQL", "lines": 16, "desc": "スタッフへの給与"},

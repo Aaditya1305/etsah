@@ -1106,6 +1106,7 @@ class TestSecurityJson(unittest.TestCase):
             "refund",
             "checkout",
             "timesheet",
+            "staffing_billing",
         ):
             self.assertIsNotNone(registry[name].data_policy, name)
             self.assertEqual(validate_manifest(registry[name]), [], name)
@@ -1265,6 +1266,81 @@ class TestSecurityJson(unittest.TestCase):
                   pattern timesheet Timesheet
                     entity: Timesheet
                     approver: client_manager
+                """
+            )
+        )
+        errors = [d for d in validate(app, load_registry(DEFAULT_REGISTRY)) if d.severity == "error"]
+        self.assertTrue(
+            any("requires ['internal'] at emit(audit)" in error.message for error in errors),
+            errors,
+        )
+
+    def test_staffing_billing_policy_keeps_pii_out_of_audit(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "out"
+            code = _quiet(
+                etsahc.cmd_build,
+                argparse.Namespace(
+                    file=str(PATTERNS / "examples" / "staffing_billing_policy.etsah"),
+                    registry=str(DEFAULT_REGISTRY),
+                    out=str(out),
+                ),
+            )
+            self.assertEqual(code, 0)
+            security = json.loads((out / "security.json").read_text(encoding="utf-8"))
+            self.assertTrue(security["complete"])
+            self.assertEqual(len(security["flows"]), 2)
+            self.assertEqual(
+                security["flows"][1]["sources"],
+                ["read(Invoice)", "read(Timesheet)"],
+            )
+            self.assertEqual(
+                security["flows"][1]["sinks"],
+                ["write(invoices)", "write(payroll)", "emit(audit)"],
+            )
+            self.assertEqual(security["sinks"]["emit(audit)"]["accepts"], ["internal"])
+            self.assertIn("no pii to emit(audit)", security["guarantees"])
+
+    def test_staffing_billing_policy_requires_internal_at_the_audit_sink(self) -> None:
+        app = parse_app(
+            snippet(
+                """
+                app staffing_billing_flow
+                  stack nextjs, postgres
+                  entity Staff
+                    id: Id
+                    name: String @pii
+                  entity Timesheet
+                    id: Id
+                    staff: Staff
+                    work_date: Date
+                    hours: Duration @internal
+                    status: String
+                  entity Invoice
+                    id: Id
+                    staff: Staff
+                    bill_rate: Rate @internal
+                    pay_rate: Rate @internal
+                    hours: Duration @internal
+                    amount: Money @internal
+                    note: String @pii
+                    status: String
+                  policy
+                    labels pii, internal
+                    sink write(timesheets) accepts pii, internal
+                    sink notify(client_manager) accepts pii, internal
+                    sink notify(staff) accepts pii, internal
+                    sink write(invoices) accepts pii, internal
+                    sink write(payroll) accepts pii, internal
+                    sink emit(audit) accepts pii
+                  pattern timesheet Timesheet
+                    entity: Timesheet
+                    approver: client_manager
+                  pattern staffing_billing Invoice
+                    entity: Invoice
+                    timesheet: Timesheet
+                    bill_rate: 2800
+                    pay_rate: 1800
                 """
             )
         )
