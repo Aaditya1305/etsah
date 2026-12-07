@@ -1,34 +1,12 @@
 # Contributor issue drafts
 
-These are drafts only. They are not GitHub issues, and this file does not add labels. Each item was checked against `main` at `75ed7d1`. Sample data in a patch must stay fictional. The author line on new documents is Ryuji Hashimoto (J-PROUT Inc.).
+These are drafts only. They are not GitHub issues, and this file does not add labels. Open items were rechecked against `main` at `04a0912`. Sample data in a patch must stay fictional. The author line on new documents is Ryuji Hashimoto (J-PROUT Inc.).
 
-## 1. Describe `etsah ast`, `etsah import`, and `etsah mcp` in `--help`
+## Done on main
 
-**Title:** Describe ast, import, and mcp in etsah --help
-
-**Body:**
-
-On `main`, `python3 etsah.py ast --help` and `python3 etsah.py import mcp --help` print a positional `file` with no description. `python3 etsah.py mcp --help` does not say that the server reads newline-delimited JSON-RPC on stdin and returns when stdin closes. `etsah check --help` already describes its flags. Match that style. Do not change parse or check behavior.
-
-**Files:** `etsah.py`, `tests/test_checker.py`, `docs/playground/runtime/etsah.py`
-
-**Done when:** `ast --help` names the `.etsah` file. `import mcp --help` and `import openai --help` name the JSON file. `mcp --help` names stdin. A test asserts those phrases. `cmp -s etsah.py docs/playground/runtime/etsah.py` matches. `python3 -m unittest discover -s tests` passes.
-
-**Labels:** `good first issue`, `documentation`
-
-## 2. Describe `etsahc` flags in `--help`
-
-**Title:** Describe etsahc build, find, add, index, and bench flags
-
-**Body:**
-
-`python3 patterns/etsahc.py build --help` lists `file`, `--registry`, and `--out` with no description. `find`, `add`, `index`, and `bench` are the same. The commands already work. Add help text only. `--out` is the directory `build` writes. `find` takes a query string. Do not change expansion or the registry.
-
-**Files:** `patterns/etsahc.py`, and a test under `tests/` if one already shells out to `etsahc.py`
-
-**Done when:** each subcommand `--help` says what the positional argument and `--out` or `--registry` are for. Existing `build` and `bench` behavior is unchanged. The test suite passes.
-
-**Labels:** `good first issue`, `documentation`
+- Describe `etsah ast`, `etsah import`, and `etsah mcp` in `--help`. Done in PR #87 (`04a0912`). `tests/test_cli_help.py` asserts the file and stdin phrases. `cmp -s etsah.py docs/playground/runtime/etsah.py` matches.
+- Describe `etsahc` `build`, `find`, `add`, `index`, and `bench` flags. Done in PR #87. The same test asserts those help strings.
+- Reject a comma in `etsah guard --allow-net` and `--deny-net`. Done in PR #85. `etsah.py` rejects the comma with exit 2 before the upstream process starts. `tests/test_guard.py` covers it.
 
 ## 3. Fail tests when the playground runtime copies drift
 
