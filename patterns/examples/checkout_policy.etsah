@@ -1,0 +1,24 @@
+# 決済（情報フロー）: 注文の PII は保存するが、決済ネットワークには internal だけを送る。
+app checkout_flow
+  stack nextjs, postgres, stripe
+  freedom guided
+
+  entity Customer
+    id: Id
+    email: Email @pii
+    name: String @pii
+
+  entity Order
+    id: Id
+    customer: Customer
+    total: Money @internal
+    status: String
+
+  policy
+    labels pii, internal
+    sink write(orders) accepts pii, internal
+    sink net(stripe) accepts internal
+
+  pattern checkout Orders
+    entity: Order
+    payment: stripe

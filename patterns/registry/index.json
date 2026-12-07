@@ -469,9 +469,20 @@
         "net(payment)"
       ],
       "examples": [
-        "examples/shop.etsah"
+        "examples/shop.etsah",
+        "examples/checkout_policy.etsah"
       ],
-      "path": "registry/checkout.json"
+      "path": "registry/checkout.json",
+      "data_policy": {
+        "labels": [
+          "internal",
+          "pii"
+        ],
+        "sinks": [
+          "net(payment)",
+          "write(orders)"
+        ]
+      }
     },
     {
       "name": "comment_thread",
