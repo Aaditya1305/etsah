@@ -3437,14 +3437,21 @@ def main() -> None:
         help="print one JSON object with hash, diagnostics, and manifest instead of the text report",
     )
     a = sub.add_parser("ast", help="print the canonical AST")
-    a.add_argument("file")
+    a.add_argument("file", help="path to the .etsah file")
     imported = sub.add_parser("import", help="convert a tool list into Etsah op declarations")
     imported_kind = imported.add_subparsers(dest="kind", required=True)
     mcp = imported_kind.add_parser("mcp", help="convert an MCP tools/list JSON document")
-    mcp.add_argument("file")
+    mcp.add_argument("file", help="path to the MCP tools/list JSON document")
     openai = imported_kind.add_parser("openai", help="convert OpenAI function-calling tool JSON")
-    openai.add_argument("file")
-    sub.add_parser("mcp", help="serve Etsah checks over MCP stdio")
+    openai.add_argument("file", help="path to the OpenAI function-calling tool JSON")
+    sub.add_parser(
+        "mcp",
+        help="serve Etsah checks over MCP stdio",
+        description=(
+            "Serve Etsah checks over MCP stdio. Read newline-delimited JSON-RPC on stdin; "
+            "return when stdin closes."
+        ),
+    )
     guard_cmd = sub.add_parser(
         "guard",
         help="proxy an MCP server and check each tools/call",
