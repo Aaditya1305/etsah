@@ -11,7 +11,7 @@ Who hits this, and what fails today?
 
 ## Proposal
 
-What should the checker accept or reject? One or two sentences.
+What should the checker accept or reject? One or two sentences. A change a first contribution can finish is welcome.
 
 ## What already exists
 
