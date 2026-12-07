@@ -2984,28 +2984,56 @@ def main() -> None:
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     b = sub.add_parser("build", help="validate and expand an app spec")
-    b.add_argument("file")
-    b.add_argument("--registry", default=str(DEFAULT_REGISTRY))
-    b.add_argument("--out", default=str(ROOT / "build"))
+    b.add_argument("file", help="path to the app spec (.etsah)")
+    b.add_argument(
+        "--registry",
+        default=str(DEFAULT_REGISTRY),
+        help="directory containing the pattern manifests",
+    )
+    b.add_argument(
+        "--out",
+        default=str(ROOT / "build"),
+        help="directory for report.html, manifest.json, and security.json",
+    )
     b.set_defaults(func=cmd_build)
 
     f = sub.add_parser("find", help="search the registry")
-    f.add_argument("query")
-    f.add_argument("--registry", default=str(DEFAULT_REGISTRY))
+    f.add_argument("query", help="text to search for in names, intents, tags, and slots")
+    f.add_argument(
+        "--registry",
+        default=str(DEFAULT_REGISTRY),
+        help="directory containing the pattern manifests",
+    )
     f.set_defaults(func=cmd_find)
 
     a = sub.add_parser("add", help="add a pattern manifest to the registry")
-    a.add_argument("manifest")
-    a.add_argument("--registry", default=str(DEFAULT_REGISTRY))
+    a.add_argument("manifest", help="path to the pattern manifest JSON")
+    a.add_argument(
+        "--registry",
+        default=str(DEFAULT_REGISTRY),
+        help="directory containing the pattern manifests",
+    )
     a.set_defaults(func=cmd_add)
 
     i = sub.add_parser("index", help="rebuild registry/index.json")
-    i.add_argument("--registry", default=str(DEFAULT_REGISTRY))
+    i.add_argument(
+        "--registry",
+        default=str(DEFAULT_REGISTRY),
+        help="directory containing the pattern manifests",
+    )
     i.set_defaults(func=cmd_index)
 
     be = sub.add_parser("bench", help="compare apps with and without reusable patterns")
-    be.add_argument("--registry", default=str(DEFAULT_REGISTRY))
-    be.add_argument("--out", default=str(ROOT / "bench" / "report.json"))
+    be.add_argument(
+        "--registry",
+        default=str(DEFAULT_REGISTRY),
+        help="directory containing the pattern manifests",
+    )
+    be.add_argument(
+        "--out",
+        default=str(ROOT / "bench" / "report.json"),
+        help="path for the benchmark JSON report",
+    )
     be.set_defaults(func=cmd_bench)
 
     args = ap.parse_args()
