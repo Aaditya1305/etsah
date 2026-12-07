@@ -631,6 +631,15 @@ def main(argv: Optional[list[str]] = None) -> None:
     )
     parser.add_argument("upstream", nargs=argparse.REMAINDER, help="upstream command after --")
     args = parser.parse_args(argv)
+    # One flag, one host. A comma is a mistake on the CLI. Reject it before
+    # run_guard starts the upstream process. etsah.py uses the same message.
+    for flag, values in (("--allow-net", args.allow_net), ("--deny-net", args.deny_net)):
+        if values and any("," in value for value in values):
+            print(
+                f"[ERROR] {flag} takes one host. Repeat the flag for each host. A comma is not a separator.",
+                file=sys.stderr,
+            )
+            sys.exit(2)
     upstream = list(args.upstream)
     if upstream and upstream[0] == "--":
         upstream = upstream[1:]

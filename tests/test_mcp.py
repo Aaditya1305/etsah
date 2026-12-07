@@ -16,6 +16,7 @@ from pathlib import Path
 import support  # noqa: F401
 from etsah_api import check_file
 from etsah_mcp.decide import ALLOW, ASK, BLOCK, check_plan, check_report, decide_call, load_contract
+from etsah_mcp.server import call_tool
 from etsah_mcp.explain import explain_code
 from etsah_mcp.framing import read_message, write_message
 from etsah_mcp.imports import import_definitions
@@ -195,6 +196,26 @@ class DecisionTests(unittest.TestCase):
         self.assertEqual(broken["diagnostics"][0]["code"], "E-POLICY")
         self.assertGreater(broken["diagnostics"][0]["line"], 0)
         self.assertIn("message", broken["diagnostics"][0])
+
+        source = _read_contract("support_reply.etsah")
+        for tool, key in (
+            ("etsah_check", "allow_net"),
+            ("etsah_check", "deny_net"),
+            ("etsah_check_plan", "allow_net"),
+            ("etsah_check_plan", "deny_net"),
+        ):
+            arguments = {"source": source, key: ["email,analytics"]}
+            if tool == "etsah_check_plan":
+                arguments["steps"] = []
+            result = call_tool({"name": tool, "arguments": arguments})
+            self.assertTrue(result["isError"], result)
+            text = result["content"][0]["text"]
+            self.assertIn(f"{key} takes one host. Repeat the entry for each host.", text)
+            self.assertIn("A comma is not a separator.", text)
+        clean = call_tool(
+            {"name": "etsah_check", "arguments": {"source": source, "allow_net": ["email"]}}
+        )
+        self.assertFalse(clean["isError"], clean)
 
         triage = check_report(_read_contract("github_triage.etsah"), allow_net=["github"])
         self.assertTrue(triage["ok"])

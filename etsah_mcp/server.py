@@ -309,6 +309,12 @@ def _string_list(value: Any, label: str) -> Optional[list[str]]:
         return None
     if not isinstance(value, list) or any(not isinstance(item, str) for item in value):
         raise ValueError(f"{label} must be a list of strings")
+    # Same rule as the CLI: one host per entry. A comma is not a separator.
+    # Docs describe these lists the same way as `etsah check --allow-net`.
+    if any("," in item for item in value):
+        raise ValueError(
+            f"{label} takes one host. Repeat the entry for each host. A comma is not a separator."
+        )
     return value
 
 
