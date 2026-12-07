@@ -640,6 +640,19 @@ def validate_manifest(m: PatternManifest) -> list[str]:
         if not isinstance(m.effects, list):
             errors.append("effects must be a list")
         else:
+            sources = m.data_policy.get("sources") or {}
+            if not isinstance(sources, dict):
+                sources = {}
+            for slot_name, spec in m.slots.items():
+                if not isinstance(spec, dict) or spec.get("type") != "entity":
+                    continue
+                if not spec.get("required"):
+                    continue
+                if slot_name not in sources:
+                    errors.append(
+                        f"data_policy.sources is missing required entity slot {slot_name!r}; "
+                        "labels on that entity would not enter the flow"
+                    )
             for effect in m.effects:
                 if not isinstance(effect, str) or not _SINK_EFFECT.fullmatch(effect):
                     errors.append(f"effect {effect!r} is not an effect like read(entity)")
@@ -998,6 +1011,12 @@ def check_pattern_policy(
             err(
                 "E-SLOT",
                 f"slot {slot_name} must be a name, got {slot_value(raw)!r}",
+                pattern.line,
+            )
+        elif kind == "role" and slot_value(raw) == "*":
+            err(
+                "E-SLOT",
+                f"slot {slot_name} must name a concrete role, not '*'",
                 pattern.line,
             )
         elif kind == "field":
@@ -1824,13 +1843,57 @@ def analyze_security(app: App, registry: dict[str, PatternManifest]) -> Security
             flow["sources"].append(f"read({resolved})")
             flow["labels"] = sorted(set(flow["labels"]) | labels)
 
+        covered_entities: set[str] = set()
+        for source in (policy.get("sources") or {}):
+            resolved_source, _field = _resolve_source(source, use, entity)
+            if resolved_source:
+                covered_entities.add(resolved_source.split(".", 1)[0])
+        for slot_name, spec in manifest.slots.items():
+            if not isinstance(spec, dict) or spec.get("type") != "entity":
+                continue
+            if slot_name not in use.slots:
+                continue
+            value = slot_value(use.slots[slot_name])
+            if slot_name in (policy.get("sources") or {}) or value in covered_entities:
+                continue
+            problem(
+                "E-POLICY",
+                f"pattern {use.name} entity slot {slot_name!r} ({value}) is not in "
+                "data_policy.sources, so its labels are not in the flow",
+                use.line,
+            )
+
         pattern_rejects: dict[str, set[str]] = {}
+        carried_fields: list[tuple[str, str, set[str]]] = []
+        if entity is not None:
+            for slot_name, spec in manifest.slots.items():
+                # A string slot whose value is a field on the pattern entity
+                # names data that the generated app reads (assignee, upload
+                # field). Field-typed slots such as an idempotency key name a
+                # column, not payload sent to every sink.
+                if not isinstance(spec, dict) or spec.get("type") != "string":
+                    continue
+                if slot_name not in use.slots:
+                    continue
+                value = slot_value(use.slots[slot_name])
+                if value not in entity.fields:
+                    continue
+                carried_fields.append((slot_name, value, _source_labels(app, entity.name, value)))
+
         for effect, labels in (policy.get("rejects", {}) or {}).items():
             resolved = _resolve_effect(effect, use)
             pattern_rejects.setdefault(resolved, set()).update(labels)
 
         for effect, rule in (policy.get("sinks", {}) or {}).items():
             resolved = _resolve_effect(effect, use)
+            sink_match = _SINK_EFFECT.fullmatch(resolved)
+            if sink_match and sink_match.group(2) == "*":
+                problem(
+                    "E-POLICY",
+                    f"pattern {use.name} sink {resolved} does not name a concrete target",
+                    use.line,
+                )
+                continue
             if manifest.automation and resolved not in used_effects:
                 continue
             needed = set(rule.get("accepts", []) or [])
@@ -1860,10 +1923,30 @@ def analyze_security(app: App, registry: dict[str, PatternManifest]) -> Security
             merged["accepts"] = sorted(set(merged["accepts"]) | (needed & app_accepts))
             merged["rejects"] = sorted(set(merged["rejects"]) | app_rejects)
             flow["sinks"].append(resolved)
+            for slot_name, value, carried in carried_fields:
+                for label in sorted(carried):
+                    if label in app_rejects or label not in app_accepts:
+                        problem(
+                            "E-POLICY",
+                            f"pattern {use.name} slot {slot_name} field {value!r} carries {label!r}, "
+                            f"which {resolved} does not accept",
+                            use.line,
+                        )
 
         for resolved, labels in pattern_rejects.items():
+            app_accepts, app_rejects = _app_sink_rule(app, resolved)
+            # A pattern reject the app explicitly accepts is not enforced.
+            # Do not record it as a reject, or the report will claim the label
+            # cannot reach the sink.
+            overridden = (set(labels) & app_accepts) - app_rejects
+            if overridden:
+                report.unresolved.append(
+                    f"pattern {use.name}: app policy accepts {sorted(overridden)} at {resolved}, "
+                    "so the pattern reject is not enforced"
+                )
+            enforced = set(labels) - overridden
             merged = report.sinks.setdefault(resolved, {"accepts": [], "rejects": []})
-            merged["rejects"] = sorted(set(merged["rejects"]) | labels)
+            merged["rejects"] = sorted(set(merged["rejects"]) | enforced | app_rejects)
 
         for rule in policy.get("declassify", []) or []:
             label = rule.get("label", "")

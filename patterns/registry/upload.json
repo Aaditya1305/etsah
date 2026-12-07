@@ -26,6 +26,6 @@
     {"path": "components/upload.tsx", "kind": "UI", "lines": 50, "desc": "アップロードUI"},
     {"path": "lib/storage.ts", "kind": "TS", "lines": 40, "desc": "S3クライアント"}
   ],
-  "examples": [],
+  "examples": ["examples/upload_policy.etsah"],
   "provenance": {"author": "橋元 龍二", "date": "2026-11-22"}
 }

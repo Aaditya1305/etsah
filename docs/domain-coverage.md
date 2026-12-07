@@ -13,8 +13,8 @@ Etsah は汎用の業務アプリを生成する言語ではなく、AIエージ
 
 | 記号 | 意味 |
 |---|---|
-| 済 | 専用パターンがあり、`data_policy` とラベル付き例とテストがある |
-| 半 | 既存パターンの組み合わせ、または `data_policy` がまだ無い |
+| 済 | 専用パターンがあり、`data_policy`、ラベル付き `*_policy.etsah`、テストがある |
+| 半 | 既存パターンの組み合わせ、`data_policy` がまだ無い、またはラベル付き `*_policy.etsah` が無い |
 | 未 | 専用パターンが無い、または契約層で表現できない |
 
 ## 財務
@@ -46,9 +46,9 @@ Etsah は汎用の業務アプリを生成する言語ではなく、AIエージ
 |---|---|---|---|
 | 派遣契約 | `dispatch_contract` | 済 | 契約・スタッフ・派遣先の `pii`/`internal` を保存、監査は `internal` のみ。抵触日は仕様定数と実行時検査 |
 | 36協定 | `overtime_agreement` | 済 | 上限、警告、硬停止。法定判断ではなく設定値の検査 |
-| 承認証跡 | `approval`, `approval_gate` | 済 | 承認なしの外部効果を `E-POLICY` で止める。署名付き承認は `etsah approve` |
-| 監査ログ | `emit(audit)` | 済 | `internal` のみを監査に流すパターンが多い。ログの改ざん防止、保存期間、WORM は未対応 |
-| アクセス制御 | `auth` | 済 | ロールと `declassify` の整合。職務分離（SoD）の一般検査は未対応 |
+| 承認証跡 | `approval`, `approval_gate` | 半 | 承認なしの外部効果を `E-POLICY` で止める。ラベル付き `approval_policy.etsah` は無い。署名付き承認は `etsah approve` |
+| 監査ログ | `emit(audit)` | 半 | `internal` のみを監査に流すパターンが多い。専用パターンとラベル付き例は無く、改ざん防止、保存期間、WORM は未対応 |
+| アクセス制御 | `auth` | 半 | ロールと `declassify` の整合。ラベル付き `auth_policy.etsah` は無く、職務分離（SoD）の一般検査は未対応 |
 | 契約レビュー | なし | 未 | 法務レビュー、版管理、承認、特約条項、抵触条件が未対応 |
 | NDA | なし | 未 | 締結、期限、開示範囲、秘密保持、失効が未対応 |
 | リーガルホールド | なし | 未 | 削除禁止、保存期間延長、対象者の特定、解除が未対応 |
@@ -72,15 +72,18 @@ Etsah は汎用の業務アプリを生成する言語ではなく、AIエージ
 | パターン | 用途 | 状態 | 財務・法務との関係 |
 |---|---|---|---|
 | `activity_log` | 変更イベントの追記 | 半 | 監査証跡の材料。`data_policy` は未定義 |
+| `assignment` | 担当者の割当と変更履歴 | 済 | エンティティへ `pii`/`internal`、監査は `internal` のみ。`assignment_policy.etsah` |
 | `checklist` | 確認項目の完了管理 | 半 | コンプライアンス点検。`data_policy` は未定義 |
 | `comment_thread` | 案件ごとのコメント | 半 | 申し送り・照会。`data_policy` は未定義 |
 | `csv_export` | CSV 書き出し | 半 | 外部持ち出しの統制が未定義。読み取りのみで sink が無い |
 | `due_date` | 期限の表示 | 半 | 法務・財務の期限管理。`data_policy` は未定義 |
 | `labels` | 分類ラベルの付与 | 半 | 秘匿・保存区分の材料。`data_policy` は未定義 |
 | `matching` | スタッフと案件の候補照合 | 半 | 派遣の需給。`write(matches)` の `data_policy` は未定義 |
+| `notify` | メールや Slack への通知 | 半 | `net(channel)` の sink はある。テンプレート本文は source に入っておらず、ラベル付き例は無い |
 | `scene` | 分岐教材・ゲームブック | 半 | 研修用。財務・法務の統制対象外 |
 | `search` | 横断検索 | 半 | 検索結果の権限漏れが課題。`data_policy` は未定義 |
 | `survey` | 評価・アンケート | 半 | 顧客の声。`write(responses)` の `data_policy` は未定義 |
+| `upload` | 署名付き URL でのファイル保存 | 済 | `pii`/`internal` を storage へ送る。`secret` を拒む保証は、アプリが `secret` を受け付けないときの静的報告。`upload_policy.etsah` |
 | `work_queue` | 未処理案件の一覧 | 半 | 法務・経理の滞留管理。`data_policy` は未定義 |
 
 ## 横断統制

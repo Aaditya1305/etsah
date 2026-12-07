@@ -75,7 +75,7 @@
     {"path": "lib/billing/rates.ts", "kind": "TS", "lines": 45, "desc": "請求単価と支払単価の比較"},
     {"path": "tests/billing.test.ts", "kind": "TEST", "lines": 55, "desc": "単価の逆転を拒否するテスト"}
   ],
-  "examples": ["examples/staffing.etsah", "examples/staffing_desk.etsah"],
+  "examples": ["examples/staffing.etsah", "examples/staffing_desk.etsah", "examples/staffing_billing_policy.etsah"],
   "notes": [
     "timesheet パターンが同じ仕様に無いとエラーにする。承認スロットの無い勤怠は timesheet 側が拒否する。",
     "Rate は非負の十進数。契約層の Money は整数で、金額リテラルを持たない。",

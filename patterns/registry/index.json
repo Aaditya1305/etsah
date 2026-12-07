@@ -358,7 +358,8 @@
       ],
       "examples": [
         "examples/repair_desk.etsah",
-        "examples/support_desk.etsah"
+        "examples/support_desk.etsah",
+        "examples/assignment_policy.etsah"
       ],
       "path": "registry/assignment.json",
       "data_policy": {
@@ -718,7 +719,8 @@
       "examples": [
         "examples/staffing.etsah",
         "examples/staffing_desk.etsah",
-        "examples/staffing_limits.etsah"
+        "examples/staffing_limits.etsah",
+        "examples/dispatch_contract_policy.etsah"
       ],
       "path": "registry/dispatch_contract.json",
       "field_types": {
@@ -969,7 +971,8 @@
       "examples": [
         "examples/staffing.etsah",
         "examples/staffing_desk.etsah",
-        "examples/staffing_limits.etsah"
+        "examples/staffing_limits.etsah",
+        "examples/overtime_agreement_policy.etsah"
       ],
       "path": "registry/overtime_agreement.json",
       "data_policy": {
@@ -1142,7 +1145,8 @@
       ],
       "examples": [
         "examples/staffing.etsah",
-        "examples/staffing_desk.etsah"
+        "examples/staffing_desk.etsah",
+        "examples/staffing_billing_policy.etsah"
       ],
       "path": "registry/staffing_billing.json",
       "field_types": {
@@ -1248,11 +1252,13 @@
         "read(timesheets)",
         "write(timesheets)",
         "notify(approver)",
+        "notify(staff)",
         "emit(audit)"
       ],
       "examples": [
         "examples/staffing.etsah",
-        "examples/staffing_desk.etsah"
+        "examples/staffing_desk.etsah",
+        "examples/timesheet_policy.etsah"
       ],
       "path": "registry/timesheet.json",
       "field_types": {
@@ -1305,7 +1311,9 @@
         "write(storage)",
         "net(storage)"
       ],
-      "examples": [],
+      "examples": [
+        "examples/upload_policy.etsah"
+      ],
       "path": "registry/upload.json",
       "data_policy": {
         "labels": [

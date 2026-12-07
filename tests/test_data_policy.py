@@ -317,6 +317,26 @@ class TestManifestPolicy(unittest.TestCase):
         self.assertEqual(index["data_policy"], {"labels": ["pii"], "sinks": ["net(email)"]})
 
 
+    def test_required_entity_slot_must_be_a_source(self) -> None:
+        manifest = _manifest(
+            "demo",
+            slots={
+                "entity": {"type": "entity", "required": True},
+                "record": {"type": "entity", "required": True},
+            },
+            effects=["read(entity)", "read(records)"],
+            data_policy={
+                "labels": ["pii", "internal"],
+                "sources": {"entity": ["pii", "internal"]},
+                "sinks": {},
+            },
+        )
+        errors = validate_manifest(manifest)
+        self.assertTrue(
+            any("missing required entity slot 'record'" in error for error in errors),
+            errors,
+        )
+
 class TestPolicyMerge(unittest.TestCase):
     def setUp(self) -> None:
         self.registry = load_registry(DEFAULT_REGISTRY)
@@ -1350,7 +1370,10 @@ class TestSecurityJson(unittest.TestCase):
         )
         errors = [d for d in validate(app, load_registry(DEFAULT_REGISTRY)) if d.severity == "error"]
         self.assertTrue(
-            any("requires ['internal'] at emit(audit)" in error.message for error in errors),
+            any(
+                "pattern staffing_billing requires ['internal'] at emit(audit)" in error.message
+                for error in errors
+            ),
             errors,
         )
 
@@ -1481,6 +1504,7 @@ class TestSecurityJson(unittest.TestCase):
                 ["write(contracts)", "emit(audit)"],
             )
             self.assertEqual(security["sinks"]["emit(audit)"]["accepts"], ["internal"])
+            self.assertEqual(security["sinks"]["write(contracts)"]["accepts"], ["internal", "pii"])
             self.assertIn("no pii to emit(audit)", security["guarantees"])
 
     def test_dispatch_contract_policy_requires_internal_at_the_audit_sink(self) -> None:
@@ -1522,7 +1546,10 @@ class TestSecurityJson(unittest.TestCase):
         )
         errors = [d for d in validate(app, load_registry(DEFAULT_REGISTRY)) if d.severity == "error"]
         self.assertTrue(
-            any("requires ['internal'] at emit(audit)" in error.message for error in errors),
+            any(
+                "pattern dispatch_contract requires ['internal'] at emit(audit)" in error.message
+                for error in errors
+            ),
             errors,
         )
 
@@ -1540,7 +1567,10 @@ class TestSecurityJson(unittest.TestCase):
             self.assertEqual(code, 0)
             security = json.loads((out / "security.json").read_text(encoding="utf-8"))
             self.assertTrue(security["complete"])
-            self.assertEqual(security["flows"][0]["sources"], ["read(Timesheet)"])
+            self.assertEqual(
+                security["flows"][0]["sources"],
+                ["read(OvertimeAgreement)", "read(Timesheet)"],
+            )
             self.assertEqual(
                 security["flows"][0]["sinks"],
                 ["notify(approver)", "emit(audit)"],
@@ -1584,9 +1614,228 @@ class TestSecurityJson(unittest.TestCase):
         )
         errors = [d for d in validate(app, load_registry(DEFAULT_REGISTRY)) if d.severity == "error"]
         self.assertTrue(
-            any("requires ['internal'] at emit(audit)" in error.message for error in errors),
+            any(
+                "pattern overtime_agreement requires ['internal'] at emit(audit)" in error.message
+                for error in errors
+            ),
             errors,
         )
+
+    def test_wildcard_approver_is_not_complete(self) -> None:
+        app = parse_app(
+            snippet(
+                """
+                app timesheet_flow
+                  stack nextjs
+                  entity Timesheet
+                    id: Id
+                    work_date: Date
+                    note: String @pii
+                    hours: Duration @internal
+                    status: String
+                  policy
+                    labels pii, internal
+                    sink write(timesheets) accepts pii, internal
+                    sink notify(*) accepts pii, internal
+                    sink emit(audit) accepts internal
+                  pattern timesheet Timesheet
+                    entity: Timesheet
+                    approver: *
+                """
+            )
+        )
+        registry = load_registry(DEFAULT_REGISTRY)
+        errors = [d for d in validate(app, registry) if d.severity == "error"]
+        self.assertTrue(any("concrete role" in error.message for error in errors), errors)
+        self.assertTrue(
+            any("does not name a concrete target" in error.message for error in errors),
+            errors,
+        )
+        security = analyze_security(app, registry)
+        verified = not any(item.severity == "error" for item in security.problems)
+        complete = bool(security.checked and verified and not security.unresolved)
+        self.assertFalse(complete)
+        self.assertNotIn("no pii to emit(audit)", security.guarantees)
+
+    def test_timesheet_manifest_lists_staff_notify_and_policy_example(self) -> None:
+        manifest = json.loads((DEFAULT_REGISTRY / "timesheet.json").read_text(encoding="utf-8"))
+        self.assertIn("notify(staff)", manifest["effects"])
+        self.assertIn("examples/timesheet_policy.etsah", manifest["examples"])
+        for name, example in (
+            ("staffing_billing", "examples/staffing_billing_policy.etsah"),
+            ("upload", "examples/upload_policy.etsah"),
+            ("assignment", "examples/assignment_policy.etsah"),
+            ("dispatch_contract", "examples/dispatch_contract_policy.etsah"),
+            ("refund", "examples/refund_policy.etsah"),
+            ("checkout", "examples/checkout_policy.etsah"),
+            ("overtime_agreement", "examples/overtime_agreement_policy.etsah"),
+        ):
+            data = json.loads((DEFAULT_REGISTRY / f"{name}.json").read_text(encoding="utf-8"))
+            self.assertIn(example, data["examples"], name)
+
+    def test_upload_does_not_guarantee_secret_when_the_app_allows_it(self) -> None:
+        app = parse_app(
+            snippet(
+                """
+                app upload_flow
+                  stack nextjs, s3
+                  entity Document
+                    id: Id
+                    filename: String @internal
+                    token: String @secret
+                    resume_url: String
+                  policy
+                    labels pii, internal, secret
+                    sink write(storage) accepts pii, internal, secret
+                    sink net(storage) accepts pii, internal, secret
+                  pattern upload Document
+                    entity: Document
+                    field: resume_url
+                """
+            )
+        )
+        security = analyze_security(app, load_registry(DEFAULT_REGISTRY))
+        self.assertNotIn("no secret to net(storage)", security.guarantees)
+        self.assertTrue(
+            any("not enforced" in item and "secret" in item for item in security.unresolved),
+            security.unresolved,
+        )
+        verified = not any(item.severity == "error" for item in security.problems)
+        complete = bool(security.checked and verified and not security.unresolved)
+        self.assertFalse(complete)
+
+    def test_pii_assignee_is_not_a_completed_audit_guarantee(self) -> None:
+        app = parse_app(
+            snippet(
+                """
+                app assignment_flow
+                  stack nextjs
+                  entity Ticket
+                    id: Id
+                    subject: String @internal
+                    owner_id: Id @pii
+                    status: String
+                  policy
+                    labels pii, internal
+                    sink write(Ticket) accepts pii, internal
+                    sink emit(audit) accepts internal
+                  pattern assignment Ticket
+                    entity: Ticket
+                    assignee: owner_id
+                """
+            )
+        )
+        registry = load_registry(DEFAULT_REGISTRY)
+        errors = [d for d in validate(app, registry) if d.severity == "error"]
+        self.assertTrue(
+            any(
+                "slot assignee" in error.message and "emit(audit)" in error.message
+                for error in errors
+            ),
+            errors,
+        )
+        security = analyze_security(app, registry)
+        self.assertNotIn("no pii to emit(audit)", security.guarantees)
+
+    def test_overtime_agreement_includes_an_agreement_only_label(self) -> None:
+        app = parse_app(
+            snippet(
+                """
+                app overtime_agreement_flow
+                  stack nextjs, postgres
+                  entity Timesheet
+                    id: Id
+                    work_date: Date
+                    hours: Duration @internal
+                    overtime_hours: Duration @internal
+                    holiday_hours: Duration @internal
+                    status: String
+                  entity OvertimeAgreement
+                    id: Id
+                    note: String @pii
+                    status: String
+                  policy
+                    labels pii, internal
+                    sink notify(payroll_lead) accepts pii, internal
+                    sink emit(audit) accepts internal
+                  pattern overtime_agreement OvertimeAgreement
+                    entity: OvertimeAgreement
+                    timesheet: Timesheet
+                    special_clause: none
+                    warn_at_hours: 30
+                    on_warning: notify
+                    on_limit: reject
+                """
+            )
+        )
+        security = analyze_security(app, load_registry(DEFAULT_REGISTRY))
+        self.assertEqual(
+            security.flows[0]["sources"],
+            ["read(OvertimeAgreement)", "read(Timesheet)"],
+        )
+        self.assertIn("pii", security.flows[0]["labels"])
+
+    def test_optional_entity_slot_outside_sources_is_an_error(self) -> None:
+        manifest = _manifest(
+            "ping",
+            slots={
+                "entity": {"type": "entity", "required": True},
+                "other": {"type": "entity", "required": False},
+            },
+            effects=["read(entity)"],
+            data_policy={
+                "labels": ["pii", "internal"],
+                "sources": {"entity": ["pii", "internal"]},
+                "sinks": {"emit(audit)": {"accepts": ["internal"]}},
+            },
+        )
+        self.assertEqual(validate_manifest(manifest), [])
+        registry = dict(load_registry(DEFAULT_REGISTRY))
+        registry["ping"] = manifest
+        app = parse_app(
+            snippet(
+                """
+                app demo
+                  stack nextjs
+                  entity User
+                    id: Id
+                    email: Email @pii
+                  entity Note
+                    id: Id
+                    body: String @pii
+                  policy
+                    labels pii, internal
+                    sink emit(audit) accepts internal
+                  pattern ping User
+                    entity: User
+                    other: Note
+                """
+            )
+        )
+        errors = [d for d in validate(app, registry) if d.severity == "error"]
+        self.assertTrue(
+            any("entity slot 'other'" in error.message and "Note" in error.message for error in errors),
+            errors,
+        )
+        covered = parse_app(
+            snippet(
+                """
+                app demo
+                  stack nextjs
+                  entity User
+                    id: Id
+                    email: Email @pii
+                  policy
+                    labels pii, internal
+                    sink emit(audit) accepts internal
+                  pattern ping User
+                    entity: User
+                    other: User
+                """
+            )
+        )
+        covered_errors = [d for d in validate(covered, registry) if d.severity == "error"]
+        self.assertEqual(covered_errors, [])
 
 
 if __name__ == "__main__":
