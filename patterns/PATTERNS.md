@@ -123,6 +123,8 @@ cat build/data_policy/security.json
 
 `refund` と `checkout` も `data_policy` を持つ。注文の `pii` と `internal` は `write(payments)` または `write(orders)` に保存できるが、`net(payment)` は `internal` だけを受け付ける。`refund` の `emit(audit)` も `internal` だけである。`examples/refund_policy.etsah` をビルドすると `no pii to net(stripe)` と `no pii to emit(audit)`、`examples/checkout_policy.etsah` をビルドすると `no pii to net(stripe)` が `security.json` の `guarantees` に入る。
 
+`timesheet` も `data_policy` を持つ。スタッフの `pii` と勤怠の `internal` は `write(timesheets)`、承認者への `notify(client_manager)`、本人への `notify(staff)` に流せるが、`emit(audit)` は `internal` だけを受け付ける。`examples/timesheet_policy.etsah` をビルドすると `no pii to emit(audit)` が `security.json` の `guarantees` に入る。
+
 ## 展開の例
 
 `crud Orders` は次を生成する。
