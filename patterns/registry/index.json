@@ -1223,7 +1223,19 @@
           "id": "overtime_cap_non_negative",
           "message": "overtime cap must be zero or a positive number of hours"
         }
-      ]
+      ],
+      "data_policy": {
+        "labels": [
+          "internal",
+          "pii"
+        ],
+        "sinks": [
+          "emit(audit)",
+          "notify(approver)",
+          "notify(staff)",
+          "write(timesheets)"
+        ]
+      }
     },
     {
       "name": "upload",

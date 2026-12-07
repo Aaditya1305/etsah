@@ -1096,7 +1096,17 @@ class TestSecurityJson(unittest.TestCase):
 
     def test_existing_manifest_policies_are_valid(self) -> None:
         registry = load_registry(DEFAULT_REGISTRY)
-        for name in ("crud", "approval", "approval_gate", "notify", "ai_task", "auth", "refund", "checkout"):
+        for name in (
+            "crud",
+            "approval",
+            "approval_gate",
+            "notify",
+            "ai_task",
+            "auth",
+            "refund",
+            "checkout",
+            "timesheet",
+        ):
             self.assertIsNotNone(registry[name].data_policy, name)
             self.assertEqual(validate_manifest(registry[name]), [], name)
 
@@ -1201,6 +1211,66 @@ class TestSecurityJson(unittest.TestCase):
         errors = [d for d in validate(app, load_registry(DEFAULT_REGISTRY)) if d.severity == "error"]
         self.assertTrue(
             any("requires ['internal'] at net(stripe)" in error.message for error in errors),
+            errors,
+        )
+
+    def test_timesheet_policy_keeps_pii_out_of_audit(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "out"
+            code = _quiet(
+                etsahc.cmd_build,
+                argparse.Namespace(
+                    file=str(PATTERNS / "examples" / "timesheet_policy.etsah"),
+                    registry=str(DEFAULT_REGISTRY),
+                    out=str(out),
+                ),
+            )
+            self.assertEqual(code, 0)
+            security = json.loads((out / "security.json").read_text(encoding="utf-8"))
+            self.assertTrue(security["complete"])
+            self.assertEqual(
+                security["flows"][0]["sinks"],
+                [
+                    "write(timesheets)",
+                    "notify(client_manager)",
+                    "notify(staff)",
+                    "emit(audit)",
+                ],
+            )
+            self.assertEqual(security["sinks"]["emit(audit)"]["accepts"], ["internal"])
+            self.assertIn("no pii to emit(audit)", security["guarantees"])
+
+    def test_timesheet_policy_requires_internal_at_the_audit_sink(self) -> None:
+        app = parse_app(
+            snippet(
+                """
+                app timesheet_flow
+                  stack nextjs, postgres
+                  entity Staff
+                    id: Id
+                    name: String @pii
+                  entity Timesheet
+                    id: Id
+                    staff: Staff
+                    work_date: Date
+                    hours: Duration @internal
+                    note: String @pii
+                    status: String
+                  policy
+                    labels pii, internal
+                    sink write(timesheets) accepts pii, internal
+                    sink notify(client_manager) accepts pii, internal
+                    sink notify(staff) accepts pii, internal
+                    sink emit(audit) accepts pii
+                  pattern timesheet Timesheet
+                    entity: Timesheet
+                    approver: client_manager
+                """
+            )
+        )
+        errors = [d for d in validate(app, load_registry(DEFAULT_REGISTRY)) if d.severity == "error"]
+        self.assertTrue(
+            any("requires ['internal'] at emit(audit)" in error.message for error in errors),
             errors,
         )
 

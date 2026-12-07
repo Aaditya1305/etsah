@@ -1,0 +1,31 @@
+# 勤怠（情報フロー）: スタッフの PII は保存と承認者・本人への通知まで。
+# 監査ログには internal だけを流す。
+app timesheet_flow
+  stack nextjs, postgres
+  freedom guided
+
+  entity Staff
+    id: Id
+    name: String @pii
+    email: Email @pii
+    department: String @internal
+
+  entity Timesheet
+    id: Id
+    staff: Staff
+    work_date: Date
+    hours: Duration @internal
+    note: String @pii
+    status: String
+
+  policy
+    labels pii, internal
+    sink write(timesheets) accepts pii, internal
+    sink notify(client_manager) accepts pii, internal
+    sink notify(staff) accepts pii, internal
+    sink emit(audit) accepts internal
+
+  pattern timesheet Timesheet
+    entity: Timesheet
+    approver: client_manager
+    period: monthly

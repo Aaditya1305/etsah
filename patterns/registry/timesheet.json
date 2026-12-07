@@ -67,6 +67,19 @@
     }
   ],
   "effects": ["read(timesheets)", "write(timesheets)", "notify(approver)", "emit(audit)"],
+  "data_policy": {
+    "labels": ["pii", "internal"],
+    "sources": {
+      "entity": ["pii", "internal"]
+    },
+    "sinks": {
+      "write(timesheets)": {"accepts": ["pii", "internal"]},
+      "notify(approver)": {"accepts": ["pii", "internal"]},
+      "notify(staff)": {"accepts": ["pii", "internal"]},
+      "emit(audit)": {"accepts": ["internal"]}
+    },
+    "rejects": {}
+  },
   "artifacts": [
     {"path": "db/schema.sql#timesheets", "kind": "SQL", "lines": 22, "desc": "勤怠、日次明細、承認ステップ"},
     {"path": "api/timesheets/route.ts", "kind": "API", "lines": 70, "desc": "勤怠の提出と一覧"},
