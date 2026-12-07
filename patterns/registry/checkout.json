@@ -11,12 +11,23 @@
   },
   "requires_fields": {"total": "Money"},
   "effects": ["write(orders)", "net(payment)"],
+  "data_policy": {
+    "labels": ["pii", "internal"],
+    "sources": {
+      "entity": ["pii", "internal"]
+    },
+    "sinks": {
+      "write(orders)": {"accepts": ["pii", "internal"]},
+      "net(payment)": {"accepts": ["internal"]}
+    },
+    "rejects": {}
+  },
   "artifacts": [
     {"path": "api/checkout/route.ts", "kind": "API", "lines": 80, "desc": "Checkout Sessionの作成"},
     {"path": "api/webhooks/stripe/route.ts", "kind": "API", "lines": 70, "desc": "Webhook検証と履行"},
     {"path": "app/(shop)/checkout/page.tsx", "kind": "UI", "lines": 90, "desc": "チェックアウト画面"},
     {"path": "lib/payments.ts", "kind": "TS", "lines": 55, "desc": "Stripeクライアントと冪等性"}
   ],
-  "examples": ["examples/shop.etsah"],
+  "examples": ["examples/shop.etsah", "examples/checkout_policy.etsah"],
   "provenance": {"author": "橋元 龍二", "date": "2026-11-22"}
 }

@@ -16,6 +16,7 @@ from pathlib import Path
 import support  # noqa: F401
 from etsah_api import check_file
 from etsah_mcp.decide import ALLOW, ASK, BLOCK, check_plan, check_report, decide_call, load_contract
+from etsah_mcp.server import call_tool
 from etsah_mcp.explain import explain_code
 from etsah_mcp.framing import read_message, write_message
 from etsah_mcp.imports import import_definitions
@@ -196,6 +197,26 @@ class DecisionTests(unittest.TestCase):
         self.assertGreater(broken["diagnostics"][0]["line"], 0)
         self.assertIn("message", broken["diagnostics"][0])
 
+        source = _read_contract("support_reply.etsah")
+        for tool, key in (
+            ("etsah_check", "allow_net"),
+            ("etsah_check", "deny_net"),
+            ("etsah_check_plan", "allow_net"),
+            ("etsah_check_plan", "deny_net"),
+        ):
+            arguments = {"source": source, key: ["email,analytics"]}
+            if tool == "etsah_check_plan":
+                arguments["steps"] = []
+            result = call_tool({"name": tool, "arguments": arguments})
+            self.assertTrue(result["isError"], result)
+            text = result["content"][0]["text"]
+            self.assertIn(f"{key} takes one host. Repeat the entry for each host.", text)
+            self.assertIn("A comma is not a separator.", text)
+        clean = call_tool(
+            {"name": "etsah_check", "arguments": {"source": source, "allow_net": ["email"]}}
+        )
+        self.assertFalse(clean["isError"], clean)
+
         triage = check_report(_read_contract("github_triage.etsah"), allow_net=["github"])
         self.assertTrue(triage["ok"])
         self.assertEqual(triage["plans"][0]["verdict"], ALLOW)
@@ -373,6 +394,16 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(tools["etsah_import_tools"]["inputSchema"]["required"], ["tools"])
         self.assertEqual(tools["etsah_explain"]["inputSchema"]["required"], ["code"])
         self.assertEqual(tools["etsah_check_plan"]["inputSchema"]["required"], ["source", "steps"])
+        host_item = {
+            "type": "string",
+            "pattern": "^[^,]*$",
+            "description": "One host per item. A comma is not a separator.",
+        }
+        for tool_name in ("etsah_check", "etsah_check_plan"):
+            properties = tools[tool_name]["inputSchema"]["properties"]
+            for key in ("allow_net", "deny_net"):
+                self.assertEqual(properties[key]["type"], "array", tool_name)
+                self.assertEqual(properties[key]["items"], host_item, f"{tool_name} {key}")
 
         checked = _tool_payload(
             self.rpc.request(

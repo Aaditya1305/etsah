@@ -469,9 +469,20 @@
         "net(payment)"
       ],
       "examples": [
-        "examples/shop.etsah"
+        "examples/shop.etsah",
+        "examples/checkout_policy.etsah"
       ],
-      "path": "registry/checkout.json"
+      "path": "registry/checkout.json",
+      "data_policy": {
+        "labels": [
+          "internal",
+          "pii"
+        ],
+        "sinks": [
+          "net(payment)",
+          "write(orders)"
+        ]
+      }
     },
     {
       "name": "comment_thread",
@@ -979,9 +990,21 @@
         "emit(audit)"
       ],
       "examples": [
-        "examples/shop.etsah"
+        "examples/shop.etsah",
+        "examples/refund_policy.etsah"
       ],
-      "path": "registry/refund.json"
+      "path": "registry/refund.json",
+      "data_policy": {
+        "labels": [
+          "internal",
+          "pii"
+        ],
+        "sinks": [
+          "emit(audit)",
+          "net(payment)",
+          "write(payments)"
+        ]
+      }
     },
     {
       "name": "scene",

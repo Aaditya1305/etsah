@@ -121,6 +121,8 @@ cat build/data_policy/security.json
 
 `examples/data_policy.etsah` は安全な例、`examples/data_policy_leak.etsah` は承認者への通知で `pii` を許可していない漏洩例で、後者は `E-POLICY` で終了コード 1 を返す。
 
+`refund` と `checkout` も `data_policy` を持つ。注文の `pii` と `internal` は `write(payments)` または `write(orders)` に保存できるが、`net(payment)` は `internal` だけを受け付ける。`refund` の `emit(audit)` も `internal` だけである。`examples/refund_policy.etsah` をビルドすると `no pii to net(stripe)` と `no pii to emit(audit)`、`examples/checkout_policy.etsah` をビルドすると `no pii to net(stripe)` が `security.json` の `guarantees` に入る。
+
 ## 展開の例
 
 `crud Orders` は次を生成する。

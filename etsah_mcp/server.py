@@ -41,6 +41,18 @@ def _schema(properties: dict[str, Any], required: list[str]) -> dict[str, Any]:
     return {"type": "object", "properties": properties, "required": required}
 
 
+# One host per item. A comma is not a separator, matching the CLI and the runtime check.
+_ONE_HOST = {
+    "type": "string",
+    "pattern": "^[^,]*$",
+    "description": "One host per item. A comma is not a separator.",
+}
+
+
+def _host_list(description: str) -> dict[str, Any]:
+    return {"type": "array", "description": description, "items": dict(_ONE_HOST)}
+
+
 def _tool(name: str, description: str, schema: dict[str, Any], title: str) -> dict[str, Any]:
     return {
         "name": name,
@@ -58,16 +70,12 @@ TOOLS: list[dict[str, Any]] = [
         _schema(
             {
                 "source": {"type": "string", "description": "Etsah contract source."},
-                "allow_net": {
-                    "type": "array",
-                    "items": {"type": "string"},
-                    "description": "Hosts that may appear in net effects. Replaces the default list, which is stripe. An empty list keeps the default.",
-                },
-                "deny_net": {
-                    "type": "array",
-                    "items": {"type": "string"},
-                    "description": "Hosts that are denied even when they are on the allow list.",
-                },
+                "allow_net": _host_list(
+                    "Hosts that may appear in net effects. Replaces the default list, which is stripe. An empty list keeps the default."
+                ),
+                "deny_net": _host_list(
+                    "Hosts that are denied even when they are on the allow list."
+                ),
             },
             ["source"],
         ),
@@ -127,8 +135,12 @@ TOOLS: list[dict[str, Any]] = [
                         },
                     },
                 },
-                "allow_net": {"type": "array", "items": {"type": "string"}},
-                "deny_net": {"type": "array", "items": {"type": "string"}},
+                "allow_net": _host_list(
+                    "Hosts that may appear in net effects. Replaces the default list, which is stripe. An empty list keeps the default."
+                ),
+                "deny_net": _host_list(
+                    "Hosts that are denied even when they are on the allow list."
+                ),
             },
             ["source", "steps"],
         ),
@@ -309,6 +321,12 @@ def _string_list(value: Any, label: str) -> Optional[list[str]]:
         return None
     if not isinstance(value, list) or any(not isinstance(item, str) for item in value):
         raise ValueError(f"{label} must be a list of strings")
+    # Same rule as the CLI: one host per entry. A comma is not a separator.
+    # Docs describe these lists the same way as `etsah check --allow-net`.
+    if any("," in item for item in value):
+        raise ValueError(
+            f"{label} takes one host. Repeat the entry for each host. A comma is not a separator."
+        )
     return value
 
 
