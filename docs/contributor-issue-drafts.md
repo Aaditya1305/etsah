@@ -8,20 +8,7 @@ These are drafts only. They are not GitHub issues, and this file does not add la
 - Describe `etsahc` `build`, `find`, `add`, `index`, and `bench` flags. Done in PR #87. The same test asserts those help strings.
 - Reject a comma in `etsah guard --allow-net` and `--deny-net`. Done in PR #85. `etsah.py` rejects the comma with exit 2 before the upstream process starts. `tests/test_guard.py` covers it.
 - `etsah-mcp guard` and the MCP `allow_net` / `deny_net` lists reject a comma too. Done in PR #86 (`8c4c830`).
-
-## 3. Fail tests when the playground runtime copies drift
-
-**Title:** Test that playground runtime copies match the sources
-
-**Body:**
-
-`docs/playground/runtime/etsah.py`, `etsah_api.py`, and `etsah_import.py` are supposed to be byte-for-byte copies of the files at the repository root. On `8c4c830`, `cmp -s` matches all three. Nothing in `tests/` fails if they drift.
-
-**Files:** `tests/test_playground.py` or a new `tests/test_playground_copy.py`
-
-**Done when:** the test reads the three pairs and fails if the bytes differ. It passes on current `main`. No source file outside `tests/` needs to change.
-
-**Labels:** `good first issue`, `documentation`
+- Fail tests when the playground runtime copies drift. Already on `main`: `tests/test_playground.py` compares each file in `docs/playground/runtime/` with the root source, and the sample files with `examples/agents/`.
 
 ## 5. Say Python 3.13 in the English agent quickstart
 
