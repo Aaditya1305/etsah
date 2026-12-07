@@ -129,11 +129,11 @@ cat build/data_policy/security.json
 
 `assignment` も `data_policy` を持つ。案件の `pii` と `internal` は `write(Ticket)` に保存できるが、`emit(audit)` は `internal` だけを受け付ける。`examples/assignment_policy.etsah` をビルドすると `no pii to emit(audit)` が `security.json` の `guarantees` に入る。
 
-`upload` も `data_policy` を持つ。書類の `pii` と `internal` は `write(storage)` と `net(storage)` に流せるが、`secret` は外部ストレージに送らない。`examples/upload_policy.etsah` をビルドすると `no secret to net(storage)` が `security.json` の `guarantees` に入る。
+`upload` も `data_policy` を持つ。これは宣言したラベルと、パターンがモデルした flow についてのビルド時の静的な検査であり、アップロードされたファイルの中身は見ない。書類の `pii` と `internal` は `write(storage)` と `net(storage)` の sink ルールで受け付け、`secret` はパターン側で `net(storage)` の拒否として宣言する。アプリの `policy` がその sink で `secret` を許可していないとき、`examples/upload_policy.etsah` の `security.json` に `no secret to net(storage)` が入る。アプリが `secret` を明示的に許可した場合、その保証は出さない。
 
 `dispatch_contract` も `data_policy` を持つ。契約、スタッフ、派遣先の `pii` と `internal` は `write(contracts)` に保存できるが、`emit(audit)` は `internal` だけを受け付ける。`examples/dispatch_contract_policy.etsah` をビルドすると `no pii to emit(audit)` が `security.json` の `guarantees` に入る。
 
-`overtime_agreement` も `data_policy` を持つ。勤怠の `pii` と `internal` は `notify(approver)` に流せるが、`emit(audit)` は `internal` だけを受け付ける。`examples/overtime_agreement_policy.etsah` をビルドすると `no pii to emit(audit)` が `security.json` の `guarantees` に入る。
+`overtime_agreement` も `data_policy` を持つ。これはビルド時の `security.json` が、宣言したラベルとモデルした flow を報告するものであり、通知や監査ログを実行時に濾過する処理ではない。勤怠と協定エンティティの `pii` と `internal` は `notify(approver)` の sink ルールで受け付け、`emit(audit)` は `internal` だけを受け付ける。`examples/overtime_agreement_policy.etsah` をビルドすると `no pii to emit(audit)` が `security.json` の `guarantees` に入る。
 
 ## 展開の例
 
