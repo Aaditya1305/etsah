@@ -735,7 +735,17 @@
           "id": "end_on_or_before_conflict",
           "message": "contract end_date is after the 抵触日"
         }
-      ]
+      ],
+      "data_policy": {
+        "labels": [
+          "internal",
+          "pii"
+        ],
+        "sinks": [
+          "emit(audit)",
+          "write(contracts)"
+        ]
+      }
     },
     {
       "name": "due_date",

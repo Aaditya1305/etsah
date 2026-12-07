@@ -1,0 +1,38 @@
+# 派遣契約（情報フロー）: スタッフと派遣先の PII は契約に保存できるが、監査ログには internal だけを流す。
+app dispatch_contract_flow
+  stack nextjs, postgres
+  freedom guided
+
+  entity Staff
+    id: Id
+    name: String @pii
+    email: Email @pii
+
+  entity Client
+    id: Id
+    name: String @internal
+    contact_email: Email @pii
+
+  entity DispatchContract
+    id: Id
+    staff: Staff
+    client: Client
+    duties: String @internal
+    workplace: String @internal
+    start_date: Date
+    end_date: Date
+    conflict_date: Date
+    status: String
+
+  policy
+    labels pii, internal
+    sink write(contracts) accepts pii, internal
+    sink emit(audit) accepts internal
+
+  pattern dispatch_contract DispatchContract
+    entity: DispatchContract
+    staff: Staff
+    client: Client
+    start_date: 2026-04-01
+    end_date: 2027-03-31
+    conflict_date: 2029-04-01
