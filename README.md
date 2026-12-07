@@ -437,6 +437,7 @@ Prototype. No release tag. Not published to PyPI. `build` emits a report, a demo
 | [docs/playground/index.html](docs/playground/index.html) | Browser | Static checker. Needs GitHub Pages to be public |
 | [docs/ai_automation.md](docs/ai_automation.md) | Japanese | Agent and task design |
 | [docs/information-flow.md](docs/information-flow.md) | Japanese | Label design and current limits |
+| [docs/domain-coverage.md](docs/domain-coverage.md) | Japanese | Finance, legal, and compliance coverage map, gaps, and completion criteria |
 | [docs/staffing.md](docs/staffing.md) | English summary, then Japanese | Staffing example |
 | [patterns/PATTERNS.md](patterns/PATTERNS.md) | Japanese | Pattern language |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | English, short Japanese section | Patterns, review, tests |
